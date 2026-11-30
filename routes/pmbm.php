@@ -13,7 +13,7 @@ Route::get('/pmb/daftar', [PmbmRegistrationController::class, 'create'])->name('
 Route::post('/pmb/daftar', [PmbmRegistrationController::class, 'store'])->middleware('throttle:5,1')->name('pmbm.public.store');
 Route::get('/pmb/berhasil/{number}', [PmbmRegistrationController::class, 'success'])->middleware('signed')->name('pmbm.public.success');
 Route::get('/pmb/tanda-terima/{number}', [PmbmRegistrationController::class, 'receipt'])->middleware('signed')->name('pmbm.public.receipt');
-Route::get('/pmb/formulir/{number}', [DocumentController::class, 'publicApplicationForm'])->middleware('throttle:10,1')->name('pmbm.public.application-form');
+Route::get('/pmb/formulir/{number}', [DocumentController::class, 'publicApplicationForm'])->middleware(['signed','throttle:10,1'])->name('pmbm.public.application-form');
 Route::get('/pmb/status', [PmbmRegistrationController::class, 'statusForm'])->name('pmbm.status.form');
 Route::get('/pmb/status/{number}', [PmbmRegistrationController::class, 'status'])->middleware('throttle:10,1')->name('pmbm.status.show');
 Route::post('/pmb/pembayaran/{token}', [PublicPaymentController::class, 'store'])->middleware('throttle:5,1')->name('pmbm.public.payments.store');
