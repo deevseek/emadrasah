@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('pmb')->name('pmbm.')->group(function (): void {
     Route::get('/', [PublicRegistrationController::class, 'index'])->name('index');
-    Route::get('/daftar', [PublicRegistrationController::class, 'create'])->name('create');
+    Route::get('/daftar', [PublicRegistrationController::class, 'create'])->name('public.create');
     Route::post('/daftar', [PublicRegistrationController::class, 'store'])->middleware('throttle:5,1')->name('store');
     Route::post('/daftar/draft', [DraftController::class, 'save'])->middleware('throttle:30,1')->name('draft.save');
     Route::get('/status', [PublicRegistrationController::class, 'status'])->middleware('throttle:15,1')->name('status');
