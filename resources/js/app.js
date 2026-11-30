@@ -14,6 +14,14 @@ window.closeMobileSidebar = () => {
   html.classList.remove('mobile-sidebar-open');
 };
 
+const setSidebarGroupExpanded = (group, expanded) => {
+  const toggle = group.querySelector('[data-sidebar-group-toggle]');
+  const items = group.querySelector('[data-sidebar-group-items]');
+  if (!toggle || !items) return;
+  toggle.setAttribute('aria-expanded', String(expanded));
+  items.hidden = !expanded;
+};
+
 window.previewImage = (event, targetId) => {
   const file = event.target.files?.[0];
   const target = document.getElementById(targetId);
@@ -72,6 +80,18 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (document.body.dataset.sidebarDefault === 'compact') html.classList.add('sidebar-collapsed');
+  document.querySelectorAll('[data-sidebar-group]').forEach((group) => {
+    const storageKey = `sidebar-group:${group.dataset.groupKey}`;
+    const storedState = localStorage.getItem(storageKey);
+    const hasActiveItem = group.dataset.hasActiveItem === 'true';
+    setSidebarGroupExpanded(group, hasActiveItem || storedState !== 'closed');
+
+    group.querySelector('[data-sidebar-group-toggle]')?.addEventListener('click', () => {
+      const expanded = group.querySelector('[data-sidebar-group-toggle]')?.getAttribute('aria-expanded') === 'true';
+      setSidebarGroupExpanded(group, !expanded);
+      localStorage.setItem(storageKey, expanded ? 'closed' : 'open');
+    });
+  });
   const tabs = document.querySelectorAll('[data-tab]');
   const panels = document.querySelectorAll('[data-panel]');
   const activateTab = (name) => {
@@ -156,4 +176,60 @@ document.addEventListener('DOMContentLoaded', () => {
     refresh();
     window.setInterval(refresh, Number(center.dataset.interval));
   }
+});
+document.querySelectorAll('[data-pmbm-wizard]').forEach((form) => {
+    const steps = [...form.querySelectorAll('[data-wizard-step]')];
+    let current = 0;
+    const previous = form.querySelector('[data-wizard-prev]');
+    const next = form.querySelector('[data-wizard-next]');
+    const submit = form.querySelector('[data-wizard-submit]');
+    const progress = [...form.querySelectorAll('[data-wizard-progress] span')];
+    const render = () => {
+        if (current === steps.length - 1) {
+            const review = form.querySelector('[data-wizard-review]');
+            if (review) {
+                review.replaceChildren();
+                form.querySelectorAll('input[name], select[name], textarea[name]').forEach((input) => {
+                    if (['hidden', 'file', 'checkbox'].includes(input.type) || !input.value) return;
+                    const row = document.createElement('div');
+                    const label = input.closest('label')?.querySelector('.label')?.textContent?.trim() || input.name;
+                    row.textContent = `${label}: ${input.selectedOptions?.[0]?.textContent || input.value}`;
+                    review.append(row);
+                });
+            }
+        }
+        steps.forEach((step, index) => { step.hidden = index !== current; });
+        previous.hidden = current === 0;
+        next.hidden = current === steps.length - 1;
+        submit.hidden = current !== steps.length - 1;
+        progress.forEach((item, index) => {
+            item.className = `rounded px-2 py-2 text-center ${index === current ? 'bg-amber-400 text-emerald-950' : index < current ? 'bg-emerald-700' : 'bg-white/15'}`;
+        });
+    };
+    const conditionalRequirements = () => {
+        ['father', 'mother'].forEach((parent) => {
+            form.elements[`${parent}_name`].required = form.elements[`${parent}_status`].value === 'alive';
+        });
+        ['name', 'relationship', 'phone'].forEach((field) => {
+            form.elements[`guardian_${field}`].required = form.elements.guardian_type.value === 'other';
+        });
+        form.elements.special_needs_other.required = form.elements.special_needs.value === 'other';
+    };
+    form.addEventListener('change', conditionalRequirements);
+    // Native validation must reveal the step before focusing an invalid control.
+    form.addEventListener('invalid', (event) => {
+        const index = steps.findIndex((step) => step.contains(event.target));
+        if (index !== -1) { current = index; render(); }
+    }, true);
+    next.addEventListener('click', () => {
+        conditionalRequirements();
+        for (const input of steps[current].querySelectorAll('input,select,textarea')) {
+            if (!input.checkValidity()) { input.reportValidity(); return; }
+        }
+        current = Math.min(current + 1, steps.length - 1);
+        render();
+    });
+    previous.addEventListener('click', () => { current = Math.max(0, current - 1); render(); });
+    conditionalRequirements();
+    render();
 });

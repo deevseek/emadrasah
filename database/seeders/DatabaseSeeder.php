@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
         $this->call(AcademicPeriodSeeder::class);
         $this->call(PmbmSeeder::class);
         $this->call(GradeLevelSeeder::class);
+        $this->call(AcademicSubjectSeeder::class);
         $this->call(LandingPageSeeder::class);
     }
 }
