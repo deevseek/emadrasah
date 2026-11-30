@@ -1,22 +1,64 @@
 <?php
 
 declare(strict_types=1);
-use App\Http\Controllers\Pmbm\ApplicantController;
+
+use App\Http\Controllers\Pmbm\AdminApplicantController;
+use App\Http\Controllers\Pmbm\PublicRegistrationController;
+use App\Http\Controllers\Pmbm\PeriodSettingsController;
 use App\Http\Controllers\Pmbm\PaymentController;
+use App\Http\Controllers\Pmbm\ProcessController;
 use App\Http\Controllers\Pmbm\DocumentController;
-use App\Http\Controllers\Pmbm\{DashboardController, ReportController, SettingController};
-use App\Http\Controllers\Public\PmbmPaymentController as PublicPaymentController;
-use App\Http\Controllers\Public\PmbmRegistrationController;
+use App\Http\Controllers\Pmbm\DashboardController;
+use App\Http\Controllers\Pmbm\ReportController;
+use App\Http\Controllers\Pmbm\ApplicantFileController;
+use App\Http\Controllers\Pmbm\DraftController;
 use Illuminate\Support\Facades\Route;
-Route::get('/pmb', [PmbmRegistrationController::class, 'index'])->name('pmbm.public.index');
-Route::get('/pmb/daftar', [PmbmRegistrationController::class, 'create'])->name('pmbm.public.create');
-Route::post('/pmb/daftar', [PmbmRegistrationController::class, 'store'])->middleware('throttle:5,1')->name('pmbm.public.store');
-Route::get('/pmb/berhasil/{number}', [PmbmRegistrationController::class, 'success'])->middleware('signed')->name('pmbm.public.success');
-Route::get('/pmb/tanda-terima/{number}', [PmbmRegistrationController::class, 'receipt'])->middleware('signed')->name('pmbm.public.receipt');
-Route::get('/pmb/formulir/{number}', [DocumentController::class, 'publicApplicationForm'])->middleware(['signed','throttle:10,1'])->name('pmbm.public.application-form');
-Route::get('/pmb/status', [PmbmRegistrationController::class, 'statusForm'])->name('pmbm.status.form');
-Route::get('/pmb/status/{number}', [PmbmRegistrationController::class, 'status'])->middleware('throttle:10,1')->name('pmbm.status.show');
-Route::post('/pmb/pembayaran/{token}', [PublicPaymentController::class, 'store'])->middleware('throttle:5,1')->name('pmbm.public.payments.store');
-Route::post('/pmb/status/{token}/dokumen/{type}', [PmbmRegistrationController::class, 'replaceDocument'])->middleware('throttle:5,1')->name('pmbm.public.documents.replace');
-Route::get('/pmb/surat-penerimaan/{token}', [PmbmRegistrationController::class, 'acceptance'])->middleware(['signed','throttle:10,1'])->name('pmbm.public.acceptance');
-Route::middleware(['auth','active','force-password-change'])->prefix('pmbm')->name('pmbm.')->group(function () { Route::get('/',DashboardController::class)->middleware('permission:pmbm.dashboard.view')->name('dashboard'); Route::get('/pembayaran',[PaymentController::class,'index'])->middleware('permission:pmbm.payment.view')->name('payments.index'); Route::get('/laporan',[ReportController::class,'index'])->middleware('permission:pmbm.report.view')->name('reports.index'); Route::get('/laporan/cetak',[ReportController::class,'print'])->middleware('permission:pmbm.report.export')->name('reports.print'); Route::get('/laporan/export',[ReportController::class,'export'])->middleware('permission:pmbm.report.export')->name('reports.export'); Route::get('/pengaturan',[SettingController::class,'index'])->middleware('permission:pmbm.settings.view')->name('settings.index'); Route::get('/pengaturan/buat',[SettingController::class,'create'])->middleware('permission:pmbm.settings.update')->name('settings.create'); Route::post('/pengaturan',[SettingController::class,'store'])->middleware('permission:pmbm.settings.update')->name('settings.store'); Route::get('/pengaturan/{setting}/edit',[SettingController::class,'edit'])->middleware('permission:pmbm.settings.update')->name('settings.edit'); Route::put('/pengaturan/{setting}',[SettingController::class,'update'])->middleware('permission:pmbm.settings.update')->name('settings.update'); Route::get('/pendaftar/{applicant}/dokumen/{document}/file',[DocumentController::class,'applicantDocument'])->middleware('permission:pmbm.document.view')->name('documents.applicant'); Route::get('/pendaftar/{applicant}/dokumen/tanda-terima',[DocumentController::class,'receipt'])->middleware('permission:pmbm.document-output.download')->name('documents.receipt'); Route::get('/pendaftar/{applicant}/dokumen/formulir',[DocumentController::class,'applicationForm'])->middleware('permission:pmbm.document-output.download')->name('documents.application-form'); Route::get('/pendaftar/{applicant}/dokumen/surat-penerimaan',[DocumentController::class,'acceptance'])->middleware('permission:pmbm.document-output.download')->name('documents.acceptance'); Route::post('/pendaftar/{applicant}/pembayaran',[PaymentController::class,'store'])->middleware('permission:pmbm.payment.manage')->name('payments.store'); Route::post('/pendaftar/{applicant}/pembayaran/{payment}/verifikasi',[PaymentController::class,'verify'])->middleware('permission:pmbm.payment.manage')->name('payments.verify'); Route::get('/pendaftar/{applicant}/pembayaran/{payment}/bukti',[PaymentController::class,'proof'])->middleware('permission:pmbm.payment.view')->name('payments.proof'); Route::get('/pendaftar',[ApplicantController::class,'index'])->middleware('permission:pmbm.applicant.view')->name('applicants.index'); Route::get('/pendaftar/offline',[ApplicantController::class,'create'])->middleware('permission:pmbm.applicant.create')->name('applicants.create'); Route::post('/pendaftar',[ApplicantController::class,'store'])->middleware('permission:pmbm.applicant.create')->name('applicants.store'); Route::get('/pendaftar/{applicant}/edit',[ApplicantController::class,'edit'])->middleware('permission:pmbm.applicant.update')->name('applicants.edit'); Route::put('/pendaftar/{applicant}',[ApplicantController::class,'update'])->middleware('permission:pmbm.applicant.update')->name('applicants.update'); Route::get('/pendaftar/{applicant}',[ApplicantController::class,'show'])->middleware('permission:pmbm.applicant.view')->name('applicants.show'); Route::post('/pendaftar/{applicant}/verify',[ApplicantController::class,'verify'])->middleware('permission:pmbm.document.verify')->name('applicants.verify'); Route::post('/pendaftar/{applicant}/dokumen/{document}/verify',[ApplicantController::class,'verifyDocument'])->middleware('permission:pmbm.document.verify')->name('applicants.documents.verify'); Route::post('/pendaftar/{applicant}/decision-pending',[ApplicantController::class,'markDecisionPending'])->middleware('permission:pmbm.decision.manage')->name('applicants.decision-pending'); Route::post('/pendaftar/{applicant}/fitting',[ApplicantController::class,'scheduleFitting'])->middleware('permission:pmbm.fitting.manage')->name('applicants.fitting.schedule'); Route::post('/pendaftar/{applicant}/fitting/complete',[ApplicantController::class,'completeFitting'])->middleware('permission:pmbm.fitting.manage')->name('applicants.fitting.complete'); Route::post('/pendaftar/{applicant}/interview',[ApplicantController::class,'scheduleInterview'])->middleware('permission:pmbm.interview.manage')->name('applicants.interview.schedule'); Route::post('/pendaftar/{applicant}/child-interview',[ApplicantController::class,'scheduleChildInterview'])->middleware('permission:pmbm.interview.manage')->name('applicants.child-interview.schedule'); Route::post('/pendaftar/{applicant}/child-interview/complete',[ApplicantController::class,'completeChildInterview'])->middleware('permission:pmbm.interview.manage')->name('applicants.child-interview.complete'); Route::post('/pendaftar/{applicant}/observation',[ApplicantController::class,'scheduleObservation'])->middleware('permission:pmbm.observation.manage')->name('applicants.observation.schedule'); Route::post('/pendaftar/{applicant}/interview/complete',[ApplicantController::class,'completeInterview'])->middleware('permission:pmbm.interview.manage')->name('applicants.interview.complete'); Route::post('/pendaftar/{applicant}/observation/complete',[ApplicantController::class,'completeObservation'])->middleware('permission:pmbm.observation.manage')->name('applicants.observation.complete'); Route::post('/pendaftar/{applicant}/decision',[ApplicantController::class,'decide'])->middleware('permission:pmbm.decision.manage')->name('applicants.decision'); Route::post('/pendaftar/{applicant}/decision/publish',[ApplicantController::class,'publishDecision'])->middleware('permission:pmbm.decision.approve')->name('applicants.decision.publish'); Route::post('/pendaftar/{applicant}/decision/approve',[ApplicantController::class,'approveDecision'])->middleware('permission:pmbm.decision.approve')->name('applicants.decision.approve'); Route::post('/pendaftar/{applicant}/waitlist/promote',[ApplicantController::class,'promoteWaitlist'])->middleware('permission:pmbm.decision.manage')->name('applicants.waitlist.promote'); Route::post('/pendaftar/{applicant}/registration/complete',[ApplicantController::class,'completeRegistration'])->middleware('permission:pmbm.applicant.update')->name('applicants.registration.complete'); Route::post('/pendaftar/{applicant}/enroll',[ApplicantController::class,'enroll'])->middleware('permission:pmbm.enrollment.convert')->name('applicants.enroll'); });
+
+Route::prefix('pmb')->name('pmbm.')->group(function (): void {
+    Route::get('/', [PublicRegistrationController::class, 'index'])->name('index');
+    Route::get('/daftar', [PublicRegistrationController::class, 'create'])->name('create');
+    Route::post('/daftar', [PublicRegistrationController::class, 'store'])->middleware('throttle:5,1')->name('store');
+    Route::post('/daftar/draft', [DraftController::class, 'save'])->middleware('throttle:30,1')->name('draft.save');
+    Route::get('/status', [PublicRegistrationController::class, 'status'])->middleware('throttle:15,1')->name('status');
+    Route::get('/tanda-terima/{number}', [PublicRegistrationController::class, 'receipt'])->middleware('throttle:15,1')->name('receipt');
+    Route::post('/pembayaran/{applicant}', [PaymentController::class, 'upload'])->middleware('throttle:5,1')->name('payment.upload');
+    Route::get('/dokumen/{applicant}/tanda-terima', [DocumentController::class, 'publicReceipt'])->middleware('throttle:15,1')->name('receipt.pdf');
+    Route::get('/dokumen/{applicant}/formulir', [DocumentController::class, 'publicApplication'])->middleware('throttle:15,1')->name('application.pdf');
+    Route::get('/dokumen/{applicant}/surat-diterima', [DocumentController::class, 'publicAcceptance'])->middleware('throttle:15,1')->name('acceptance.pdf');
+    Route::get('/verifikasi/{code}', [DocumentController::class, 'verify'])->middleware('throttle:15,1')->name('verify');
+    Route::post('/dokumen/{applicant}/{document}/perbaikan', [ApplicantFileController::class, 'replace'])->middleware('throttle:5,1')->name('document.replace');
+});
+
+Route::middleware(['auth', 'active', 'force-password-change'])->prefix('pmbm')->name('pmbm.admin.')->group(function (): void {
+    Route::get('/dashboard', DashboardController::class)->middleware('permission:pmbm.dashboard.view')->name('dashboard');
+    Route::get('/reports', [ReportController::class, 'index'])->middleware('permission:pmbm.report.view')->name('report.index');
+    Route::get('/reports/export', [ReportController::class, 'export'])->middleware('permission:pmbm.report.export')->name('report.export');
+    Route::get('/settings', [PeriodSettingsController::class, 'edit'])->middleware('permission:pmbm.settings.view')->name('settings.edit');
+    Route::get('/settings/create', [PeriodSettingsController::class, 'create'])->middleware('permission:pmbm.settings.update')->name('settings.create');
+    Route::post('/settings', [PeriodSettingsController::class, 'store'])->middleware('permission:pmbm.settings.update')->name('settings.store');
+    Route::put('/settings', [PeriodSettingsController::class, 'update'])->middleware('permission:pmbm.settings.update')->name('settings.update');
+    Route::put('/settings/fees', [PeriodSettingsController::class, 'saveFees'])->middleware('permission:pmbm.settings.update')->name('settings.fees');
+    Route::put('/settings/documents', [PeriodSettingsController::class, 'saveRequirements'])->middleware('permission:pmbm.settings.update')->name('settings.documents');
+    Route::post('/settings/documents', [PeriodSettingsController::class, 'addRequirement'])->middleware('permission:pmbm.settings.update')->name('settings.documents.add');
+    Route::post('/settings/questions', [PeriodSettingsController::class, 'addQuestion'])->middleware('permission:pmbm.settings.update')->name('settings.questions.add');
+    Route::get('/', [AdminApplicantController::class, 'index'])->middleware('permission:pmbm.applicant.view')->name('index');
+    Route::get('/create', [AdminApplicantController::class, 'create'])->middleware('permission:pmbm.applicant.create')->name('create');
+    Route::post('/', [AdminApplicantController::class, 'store'])->middleware('permission:pmbm.applicant.create')->name('store');
+    Route::post('/draft', [DraftController::class, 'save'])->middleware('permission:pmbm.applicant.create')->name('draft.save');
+    Route::post('/{applicant}/payments', [PaymentController::class, 'record'])->middleware('permission:pmbm.payment.record')->name('payment.record');
+    Route::post('/{applicant}/payments/{payment}/verify', [PaymentController::class, 'verify'])->middleware('permission:pmbm.payment.verify')->name('payment.verify');
+    Route::get('/{applicant}/payments/{payment}/proof', [PaymentController::class, 'proof'])->middleware('permission:pmbm.payment.view')->name('payment.proof');
+    Route::get('/{applicant}/documents/{document}/download', [ApplicantFileController::class, 'download'])->middleware('permission:pmbm.document.view')->name('document.download');
+    Route::post('/{applicant}/fitting/schedule', [ProcessController::class, 'scheduleFitting'])->middleware('permission:pmbm.fitting.manage')->name('fitting.schedule');
+    Route::post('/{applicant}/fitting/complete', [ProcessController::class, 'completeFitting'])->middleware('permission:pmbm.fitting.manage')->name('fitting.complete');
+    Route::post('/{applicant}/documents/{document}/verify', [ProcessController::class, 'verifyDocument'])->middleware('permission:pmbm.document.verify')->name('document.verify');
+    Route::post('/{applicant}/interview/schedule', [ProcessController::class, 'scheduleInterview'])->middleware('permission:pmbm.interview.manage')->name('interview.schedule');
+    Route::post('/{applicant}/interview/complete', [ProcessController::class, 'completeInterview'])->middleware('permission:pmbm.interview.manage')->name('interview.complete');
+    Route::post('/{applicant}/observation', [ProcessController::class, 'observe'])->middleware('permission:pmbm.observation.manage')->name('observation.store');
+    Route::post('/{applicant}/decision', [ProcessController::class, 'decide'])->middleware('permission:pmbm.decision.approve')->name('decision.store');
+    Route::post('/{applicant}/enroll', [ProcessController::class, 'enroll'])->middleware('permission:pmbm.enrollment.convert')->name('enroll');
+    Route::get('/{applicant}/receipt.pdf', [DocumentController::class, 'adminReceipt'])->middleware('permission:pmbm.document-output.download')->name('receipt.pdf');
+    Route::get('/{applicant}/application.pdf', [DocumentController::class, 'adminApplication'])->middleware('permission:pmbm.document-output.download')->name('application.pdf');
+    Route::get('/{applicant}/acceptance.pdf', [DocumentController::class, 'adminAcceptance'])->middleware('permission:pmbm.document-output.download')->name('acceptance.pdf');
+    Route::get('/{applicant}', [AdminApplicantController::class, 'show'])->middleware('permission:pmbm.applicant.view')->name('show');
+});

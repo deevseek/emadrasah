@@ -5,50 +5,43 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Pmbm;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Pmbm\ReportFilterRequest;
-use App\Models\AcademicYear;
-use App\Services\Foundation\SchoolProfileService;
-use App\Services\Pmbm\PmbmReportService;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Models\PmbmApplicant;
+use App\Models\PmbmPeriod;
+use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    private function data(ReportFilterRequest $request, PmbmReportService $reports): array
+    private function query(Request $request)
     {
-        $filters = array_filter($request->validated(), fn ($value) => $value !== null && $value !== '');
-        $years = AcademicYear::latest('starts_at')->get();
-
-        return ['filters' => $filters, 'years' => $years, 'summary' => $reports->summary($filters), 'selectedYear' => $years->firstWhere('id', $filters['academic_year_id'] ?? null)];
+        return PmbmApplicant::query()->with('period.academicYear', 'fitting', 'interview')->whereNotNull('submitted_at')
+            ->when($request->filled('period'), fn ($q) => $q->where('pmbm_period_id', $request->integer('period')))
+            ->when($request->filled('source'), fn ($q) => $q->where('registration_source', $request->input('source')))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')));
     }
 
-    public function index(ReportFilterRequest $request, PmbmReportService $reports): View
+    public function index(Request $request)
     {
-        $data = $this->data($request, $reports);
-
-        return view('pmbm.admin.report', [...$data, 'applicants' => $reports->ordered($data['filters'])->paginate(30)->withQueryString()]);
+        abort_unless($request->user()?->can('pmbm.report.view'), 403);
+        $periods = PmbmPeriod::query()->with('academicYear')->latest()->get();
+        $rows = $this->query($request)->latest()->paginate(30)->withQueryString();
+        return view('pmbm.admin.report', compact('periods', 'rows'));
     }
 
-    public function print(ReportFilterRequest $request, PmbmReportService $reports, SchoolProfileService $profiles): View
+    public function export(Request $request)
     {
-        $data = $this->data($request, $reports);
-
-        return view('pmbm.admin.report-print', [...$data, 'applicants' => $reports->ordered($data['filters'])->lazy(500), 'school' => $profiles->current(), 'printedAt' => now(), 'officer' => $request->user()->name]);
+        abort_unless($request->user()?->can('pmbm.report.export'), 403);
+        return response()->streamDownload(function () use ($request): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Nomor', 'Nama', 'Tahun Pelajaran', 'Sumber', 'Status', 'Total Biaya', 'Terbayar', 'Sisa', 'Fitting', 'Wawancara']);
+            $this->query($request)->orderBy('id')->chunk(500, function ($rows) use ($output): void {
+                foreach ($rows as $row) fputcsv($output, [$row->registration_number, $this->csvSafe($row->full_name), $row->period->academicYear->name, $row->registration_source, $row->status->value, $row->total_fee, $row->paid_amount, $row->remaining_amount, $row->fitting?->completed_at?->format('Y-m-d H:i') ?? '', $row->interview?->completed_at?->format('Y-m-d H:i') ?? '']);
+            });
+            fclose($output);
+        }, 'laporan-pmbm.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function export(ReportFilterRequest $request, PmbmReportService $reports): StreamedResponse
+    private function csvSafe(string $value): string
     {
-        $filters = $request->validated();
-
-        return response()->streamDownload(function () use ($filters, $reports): void {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Nomor Pendaftaran', 'Nama Lengkap', 'Tahun Pelajaran', 'Tanggal Pendaftaran', 'Sumber', 'Status', 'Jenis Kelamin'], ';', '"', '');
-            foreach ($reports->ordered($filters)->lazy(500) as $a) {
-                $cells = [$a->registration_number, $a->full_name, $a->academicYear?->name, $a->submitted_at?->format('d/m/Y'), ucfirst($a->registration_source), $a->status->label(), $a->gender === 'male' ? 'Laki-laki' : ($a->gender === 'female' ? 'Perempuan' : '—')];
-                fputcsv($out, array_map($reports->csvCell(...), $cells), ';', '"', '');
-            }
-            fclose($out);
-        }, 'laporan-spmb-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
     }
 }

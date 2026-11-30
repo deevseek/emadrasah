@@ -1,0 +1,1 @@
+<x-layouts.public title="Verifikasi Dokumen PMBM"><main class="wrap max-w-xl py-12"><h1 class="text-2xl font-bold">Verifikasi Dokumen PMBM</h1><p class="mt-4">{{ $valid ? 'Kode verifikasi sah untuk nomor '.$number.'.' : 'Kode verifikasi tidak ditemukan.' }}</p></main></x-layouts.public>

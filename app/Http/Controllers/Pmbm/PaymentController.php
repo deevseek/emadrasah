@@ -5,34 +5,42 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Pmbm;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Pmbm\StorePaymentRequest;
-use App\Models\Pmbm\{PmbmApplicant, PmbmPayment};
-use App\Services\Pmbm\PmbmPaymentService;
-use Illuminate\Http\{RedirectResponse, Request};
+use App\Http\Requests\Pmbm\ProcessRequest;
+use App\Models\PmbmApplicant;
+use App\Models\PmbmPayment;
+use App\Services\Pmbm\PaymentService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use Illuminate\View\View;
 
 class PaymentController extends Controller
 {
-    public function index(\App\Http\Requests\Pmbm\PaymentIndexRequest $request, \App\Services\Pmbm\PaymentRegisterService $register): View
+    public function upload(ProcessRequest $request, PmbmApplicant $applicant, PaymentService $service)
     {
-        return view('pmbm.admin.payments', $register->data($request->validated()));
+        abort_unless(hash_equals($applicant->status_token_hash, hash('sha256', (string) $request->input('token'))), 404);
+        $data = $request->validated();
+        $service->record($applicant, (int) $data['amount'], $data['method'], $request->file('proof'), null);
+        return back()->with('success', 'Bukti pembayaran diterima untuk diperiksa.');
     }
-    public function store(StorePaymentRequest $request, PmbmApplicant $applicant, PmbmPaymentService $service): RedirectResponse
+
+    public function record(ProcessRequest $request, PmbmApplicant $applicant, PaymentService $service)
     {
-        $service->record($applicant, $request->validated(), $request->user());
-        return back()->with('status', 'Pembayaran berhasil dicatat dan menunggu verifikasi.');
+        $data = $request->validated();
+        $service->record($applicant, (int) $data['amount'], $data['method'], $request->file('proof'), $request->user());
+        return back()->with('success', 'Pembayaran dicatat untuk verifikasi.');
     }
-    public function verify(Request $request, PmbmApplicant $applicant, PmbmPayment $payment, PmbmPaymentService $service): RedirectResponse
+
+    public function verify(ProcessRequest $request, PmbmApplicant $applicant, PmbmPayment $payment, PaymentService $service)
     {
-        $data = $request->validate(['decision' => 'required|in:verified,rejected', 'verification_note' => 'nullable|string|max:1000']);
-        $service->verify($applicant, $payment, $data['decision'] === 'verified', $data['verification_note'] ?? null, $request->user());
-        return back()->with('status', 'Verifikasi pembayaran berhasil disimpan.');
+        abort_unless($payment->pmbm_applicant_id === $applicant->id, 404);
+        $data = $request->validated();
+        $service->verify($payment, $request->user(), (bool) $data['approved'], $data['note'] ?? null);
+        return back()->with('success', 'Pembayaran diperiksa.');
     }
-    public function proof(PmbmApplicant $applicant, PmbmPayment $payment): StreamedResponse
+
+    public function proof(PmbmApplicant $applicant, PmbmPayment $payment)
     {
-        abort_unless($payment->applicant_id === $applicant->id && $payment->proof_path, 404);
-        return Storage::disk('local')->download($payment->proof_path, 'bukti-pembayaran-'.pathinfo($payment->proof_path, PATHINFO_BASENAME));
+        abort_unless(request()->user()?->can('pmbm.payment.view'), 403);
+        abort_unless($payment->pmbm_applicant_id === $applicant->id && $payment->proof_path, 404);
+        return Storage::disk('local')->download($payment->proof_path);
     }
 }
