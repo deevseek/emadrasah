@@ -7,7 +7,7 @@
         <p class="mt-3">Tahun Pelajaran {{ $period?->academicYear?->name ?? 'Belum ditetapkan' }}</p>
         @if($period)<p class="mt-2">Pendaftaran: {{ $period->opens_at?->translatedFormat('d F Y') ?? 'Sesuai pengumuman' }} – {{ $period->closes_at?->translatedFormat('d F Y') ?? 'Sesuai pengumuman' }}</p>@endif
         <div class="mt-6 flex flex-wrap gap-3">
-            @if($period)<a class="rounded-xl bg-white px-5 py-3 font-bold text-emerald-950" href="{{ route('pmbm.create') }}">Daftar Online</a>@endif
+            @if($period)<a class="rounded-xl bg-white px-5 py-3 font-bold text-emerald-950" href="{{ route('pmbm.public.create') }}">Daftar Online</a>@endif
             <a class="rounded-xl border border-white px-5 py-3 font-bold" href="{{ route('pmbm.status') }}">Cek Status Pendaftaran</a>
         </div>
     </div>
