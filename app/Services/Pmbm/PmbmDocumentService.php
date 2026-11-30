@@ -17,6 +17,15 @@ class PmbmDocumentService
         return Pdf::loadView('pmbm.documents.receipt', $this->data($applicant))->output();
     }
 
+    public function applicationForm(PmbmApplicant $applicant): string
+    {
+        abort_unless($applicant->submitted_at && $applicant->registration_number, 404);
+
+        return Pdf::loadView('pmbm.documents.application-form', $this->data($applicant) + [
+            'presenter' => app(PmbmApplicantPresenter::class),
+        ])->setPaper('a4')->output();
+    }
+
     public function acceptanceLetter(PmbmApplicant $applicant): string
     {
         if ($applicant->status !== ApplicantStatus::Accepted && ! in_array($applicant->status, [ApplicantStatus::RegistrationPaymentPending, ApplicantStatus::RegistrationPaymentPartial, ApplicantStatus::Registered, ApplicantStatus::Enrolled], true)) {
