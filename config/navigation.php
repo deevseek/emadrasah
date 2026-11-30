@@ -39,6 +39,12 @@ return [
             ['label' => 'Kelas & Rombel', 'route' => 'classrooms.index', 'active' => 'classrooms.*', 'permission_any' => ['classrooms.view', 'classrooms.view-own'], 'icon' => 'classrooms'],
         ],
     ],
+    ['label' => 'PMBM', 'items' => [
+        ['label' => 'Dashboard PMBM', 'route' => 'pmbm.admin.dashboard', 'active' => 'pmbm.admin.dashboard', 'permission' => 'pmbm.dashboard.view', 'icon' => 'dashboard'],
+        ['label' => 'Pendaftar PMBM', 'route' => 'pmbm.admin.index', 'active' => 'pmbm.admin.*', 'permission' => 'pmbm.applicant.view', 'icon' => 'students'],
+        ['label' => 'Laporan PMBM', 'route' => 'pmbm.admin.report.index', 'active' => 'pmbm.admin.report.*', 'permission' => 'pmbm.report.view', 'icon' => 'document'],
+        ['label' => 'Pengaturan PMBM', 'route' => 'pmbm.admin.settings.edit', 'active' => 'pmbm.admin.settings.*', 'permission' => 'pmbm.settings.view', 'icon' => 'filter'],
+    ]],
     [
         'label' => 'Akun & Akses',
         'items' => [
