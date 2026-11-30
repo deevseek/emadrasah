@@ -70,7 +70,7 @@ return [
         ['label'=>'Profil','route'=>'parent.profile','active'=>'parent.profile','permission'=>'parent.dashboard.view','icon'=>'users'],
     ]],
     ['label'=>'SPMB','items'=>[
-        ['label'=>'Dashboard SPMB','route'=>'pmbm.dashboard','active'=>'pmbm.dashboard','permission'=>'pmbm.dashboard.view','icon'=>'dashboard'],
+        ['label'=>'Dashboard SPMB','route'=>'pmbm.admin.dashboard','active'=>'pmbm.admin.dashboard','permission'=>'pmbm.dashboard.view','icon'=>'dashboard'],
         ['label'=>'Pendaftar','route'=>'pmbm.applicants.index','active'=>'pmbm.applicants.index|pmbm.applicants.show|pmbm.applicants.edit','permission'=>'pmbm.applicant.view','icon'=>'students'],
         ['label'=>'Pendaftaran Offline','route'=>'pmbm.applicants.create','active'=>'pmbm.applicants.create','permission'=>'pmbm.applicant.create','icon'=>'document'],
         ['label'=>'Pembayaran','route'=>'pmbm.payments.index','active'=>'pmbm.payments.*','permission'=>'pmbm.payment.view','icon'=>'document'],
