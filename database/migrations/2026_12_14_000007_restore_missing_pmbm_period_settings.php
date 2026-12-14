@@ -29,7 +29,13 @@ return new class extends Migration {
             $this->copyWhenMissing($updates, $period, $setting, 'quota', 'quota_total');
             $this->copyWhenMissing($updates, $period, $setting, 'opens_at', 'registration_open_at', fn ($value) => $this->dateOnly($value));
             $this->copyWhenMissing($updates, $period, $setting, 'closes_at', 'registration_close_at', fn ($value) => $this->dateOnly($value));
-            $this->copyWhenMissing($updates, $period, $setting, 'requirements', 'admission_requirements');
+            $legacyRequirements = $this->value($setting, 'admission_requirements')
+                ?: $this->value($setting, 'registration_instructions');
+            if (Schema::hasColumn('pmbm_periods', 'requirements')
+                && in_array($this->value($period, 'requirements'), [null, ''], true)
+                && $legacyRequirements) {
+                $updates['requirements'] = $legacyRequirements;
+            }
             $this->copyWhenMissing($updates, $period, $setting, 'payment_instructions', 'payment_instructions');
 
             $prefix = $this->value($setting, 'registration_prefix');
