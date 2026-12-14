@@ -70,6 +70,7 @@ return new class extends Migration {
 
         $this->ensureDocumentRequirementCompatibility();
         $this->ensureApplicantPeriodCompatibility();
+        $this->migrateLegacyDocuments();
 
         if (Schema::hasTable('pmbm_document_requirements')
             && Schema::hasColumn('pmbm_document_requirements', 'pmbm_period_id')
@@ -140,6 +141,156 @@ return new class extends Migration {
                 ->whereNull('pmbm_period_id')
                 ->update(['pmbm_period_id' => $period->id]);
         }
+    }
+
+    private function migrateLegacyDocuments(): void
+    {
+        if (! Schema::hasTable('pmbm_applicant_documents')
+            || ! Schema::hasTable('pmbm_documents')
+            || ! Schema::hasTable('pmbm_document_requirements')
+            || ! Schema::hasTable('pmbm_applicants')) {
+            return;
+        }
+
+        foreach (['applicant_id', 'document_type', 'path'] as $column) {
+            if (! Schema::hasColumn('pmbm_applicant_documents', $column)) {
+                return;
+            }
+        }
+
+        $legacyQuery = DB::table('pmbm_applicant_documents')->orderBy('id');
+        if (Schema::hasColumn('pmbm_applicant_documents', 'is_current')) {
+            $legacyQuery->where('is_current', true);
+        }
+
+        $latestDocuments = $legacyQuery->get()
+            ->groupBy(fn ($document) => $document->applicant_id.'|'.$document->document_type)
+            ->map(fn ($versions) => $versions->last());
+
+        foreach ($latestDocuments as $legacyDocument) {
+            $applicant = DB::table('pmbm_applicants')
+                ->where('id', $legacyDocument->applicant_id)
+                ->first();
+
+            $periodId = $this->value($applicant, 'pmbm_period_id');
+            if (! $periodId) {
+                $academicYearId = $this->value($applicant, 'academic_year_id');
+                $periodId = $academicYearId
+                    ? DB::table('pmbm_periods')->where('academic_year_id', $academicYearId)->value('id')
+                    : null;
+            }
+            if (! $periodId) {
+                continue;
+            }
+
+            $path = (string) $legacyDocument->path;
+            if (DB::table('pmbm_documents')
+                ->where('pmbm_applicant_id', $legacyDocument->applicant_id)
+                ->where('path', $path)
+                ->exists()) {
+                continue;
+            }
+
+            $documentType = trim((string) $legacyDocument->document_type);
+            $requirement = DB::table('pmbm_document_requirements')
+                ->where('pmbm_period_id', $periodId)
+                ->where(function ($query) use ($documentType): void {
+                    $query->where('code', $documentType);
+                    if (Schema::hasColumn('pmbm_document_requirements', 'label')) {
+                        $query->orWhere('label', $documentType);
+                    }
+                    if (Schema::hasColumn('pmbm_document_requirements', 'name')) {
+                        $query->orWhere('name', $documentType);
+                    }
+                })
+                ->first();
+
+            if (! $requirement) {
+                $baseCode = trim(substr((string) preg_replace('/[^a-z0-9]+/i', '-', strtolower($documentType)), 0, 80), '-');
+                if ($baseCode === '') {
+                    $baseCode = 'dokumen-'.substr(sha1($documentType), 0, 12);
+                }
+
+                $code = $baseCode;
+                $suffix = 1;
+                while (DB::table('pmbm_document_requirements')->where('code', $code)->exists()) {
+                    $code = substr($baseCode, 0, 80).'-'.$suffix++;
+                }
+
+                $label = trim((string) $this->value($legacyDocument, 'original_name', $documentType));
+                $label = $label !== '' ? substr($label, 0, 150) : substr($documentType, 0, 150);
+                $sortOrder = ((int) DB::table('pmbm_document_requirements')
+                    ->where('pmbm_period_id', $periodId)
+                    ->max('sort_order')) + 1;
+                $requirementAttributes = [
+                    'pmbm_period_id' => $periodId,
+                    'setting_id' => $this->legacySettingId($applicant),
+                    'code' => $code,
+                    'label' => $label,
+                    'name' => $label,
+                    'is_required' => false,
+                    'is_active' => true,
+                    'sort_order' => $sortOrder,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+                $requirementAttributes = array_filter(
+                    $requirementAttributes,
+                    fn ($value, $column) => Schema::hasColumn('pmbm_document_requirements', $column),
+                    ARRAY_FILTER_USE_BOTH,
+                );
+                $requirementId = DB::table('pmbm_document_requirements')->insertGetId($requirementAttributes);
+            } else {
+                $requirementId = $requirement->id;
+            }
+
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $mimeType = match ($extension) {
+                'pdf' => 'application/pdf',
+                'jpg', 'jpeg' => 'image/jpeg',
+                'png' => 'image/png',
+                default => 'application/octet-stream',
+            };
+            $legacyStatus = (string) $this->value($legacyDocument, 'status', 'uploaded');
+            $status = match ($legacyStatus) {
+                'valid' => 'valid',
+                'revision_required', 'needs_revision' => 'needs_revision',
+                'invalid', 'rejected' => 'rejected',
+                default => 'uploaded',
+            };
+            $attributes = [
+                'pmbm_applicant_id' => $legacyDocument->applicant_id,
+                'pmbm_document_requirement_id' => $requirementId,
+                'path' => $path,
+                'mime_type' => $this->value($legacyDocument, 'mime_type', $mimeType),
+                'status' => $status,
+                'verification_note' => $this->value($legacyDocument, 'verification_note'),
+                'verified_by' => $this->value($legacyDocument, 'verified_by'),
+                'verified_at' => $this->value($legacyDocument, 'verified_at'),
+                'created_at' => $this->value($legacyDocument, 'created_at') ?: now(),
+                'updated_at' => $this->value($legacyDocument, 'updated_at') ?: now(),
+            ];
+            $attributes = array_filter(
+                $attributes,
+                fn ($value, $column) => Schema::hasColumn('pmbm_documents', $column),
+                ARRAY_FILTER_USE_BOTH,
+            );
+            DB::table('pmbm_documents')->insert($attributes);
+        }
+    }
+
+    private function legacySettingId(?object $applicant): ?int
+    {
+        $academicYearId = $this->value($applicant, 'academic_year_id');
+        if (! $academicYearId || ! Schema::hasTable('pmbm_settings')) {
+            return null;
+        }
+
+        $settingId = DB::table('pmbm_settings')
+            ->where('academic_year_id', $academicYearId)
+            ->value('id');
+
+        return $settingId ? (int) $settingId : null;
     }
 
     private function copyLegacyFees(object $setting, int $periodId): void
