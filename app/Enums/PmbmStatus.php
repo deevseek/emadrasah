@@ -8,6 +8,7 @@ enum PmbmStatus: string
 {
     case Draft = 'draft';
     case FormSubmitted = 'form_submitted';
+    case Submitted = 'submitted';
     case WaitingPayment = 'waiting_payment';
     case PaymentVerification = 'payment_verification';
     case PaymentConfirmed = 'payment_confirmed';
@@ -25,7 +26,7 @@ enum PmbmStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Draft => 'Draft', self::FormSubmitted => 'Formulir Dikirim',
+            self::Draft => 'Draft', self::FormSubmitted, self::Submitted => 'Formulir Dikirim',
             self::WaitingPayment => 'Menunggu Pembayaran', self::PaymentVerification => 'Verifikasi Pembayaran',
             self::PaymentConfirmed => 'Pembayaran Terkonfirmasi', self::WaitingFitting => 'Menunggu Fitting',
             self::FittingCompleted => 'Fitting Selesai', self::WaitingDocumentVerification => 'Verifikasi Dokumen',
@@ -39,7 +40,7 @@ enum PmbmStatus: string
     {
         return match ($this) {
             self::Draft => [self::FormSubmitted],
-            self::FormSubmitted => [self::WaitingPayment],
+            self::FormSubmitted, self::Submitted => [self::WaitingPayment],
             self::WaitingPayment => [self::PaymentVerification],
             self::PaymentVerification => [self::PaymentConfirmed, self::WaitingPayment],
             self::PaymentConfirmed => [self::WaitingFitting],
