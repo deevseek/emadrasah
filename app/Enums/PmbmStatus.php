@@ -42,7 +42,8 @@ enum PmbmStatus: string
     {
         return match ($this) {
             self::Draft => [self::FormSubmitted],
-            self::FormSubmitted, self::Submitted => [self::WaitingPayment],
+            self::FormSubmitted => [self::WaitingPayment],
+            self::Submitted => [self::WaitingPayment, self::WaitingDocumentVerification],
             self::WaitingPayment => [self::PaymentVerification],
             self::PaymentVerification => [self::PaymentConfirmed, self::WaitingPayment],
             self::PaymentConfirmed, self::InitialPaymentVerified => [self::WaitingFitting],
