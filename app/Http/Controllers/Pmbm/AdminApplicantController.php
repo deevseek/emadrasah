@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Pmbm;
+namespace App\\Http\\Controllers\\Pmbm;
 
-use App\Http\Controllers\Controller;
-use App\Http\Requests\Pmbm\SubmitApplicantRequest;
-use App\Models\PmbmApplicant;
-use App\Models\PmbmPeriod;
-use App\Services\Pmbm\RegistrationService;
-use Illuminate\Http\Request;
+use App\\Http\\Controllers\\Controller;
+use App\\Http\\Requests\\Pmbm\\SubmitApplicantRequest;
+use App\\Models\\PmbmApplicant;
+use App\\Models\\PmbmPeriod;
+use App\\Services\\Pmbm\\RegistrationService;
+use Illuminate\\Http\\Request;
 
 class AdminApplicantController extends Controller
 {
@@ -33,7 +33,7 @@ class AdminApplicantController extends Controller
     public function create()
     {
         $period = PmbmPeriod::query()->with('academicYear', 'documentRequirements')->where('is_open', true)->latest()->firstOrFail();
-        $draft = PmbmApplicant::query()->whereKey(request()->session()->get('pmbm_offline_draft'))->where('created_by', request()->user()->id)->where('status', \App\Enums\PmbmStatus::Draft->value)->first();
+        $draft = PmbmApplicant::query()->whereKey(request()->session()->get('pmbm_offline_draft'))->where('created_by', request()->user()->id)->where('status', \\App\\Enums\\PmbmStatus::Draft->value)->first();
         if ($draft) request()->session()->flashInput($draft->draft_data ?? []);
         return view('pmbm.public.form', compact('period'));
     }
@@ -50,18 +50,28 @@ class AdminApplicantController extends Controller
     {
         abort_unless($request->user()?->can('pmbm.applicant.view'), 403);
         $applicant->load('period.academicYear', 'period.interviewQuestions', 'period.documentRequirements', 'documents.requirement', 'histories', 'payments', 'fitting', 'interview', 'observation');
+
+        // Collapse historical duplicate requirement rows by their displayed document name.
+        $requirementKey = static fn ($requirement): string => mb_strtolower(trim((string) (
+            $requirement->label ?: $requirement->name ?: $requirement->code
+        )));
+
         $requirements = ($applicant->period?->documentRequirements ?? collect())
             ->where('is_active', true)
             ->merge($applicant->documents->pluck('requirement')->filter())
-            ->unique('id')
+            ->unique(fn ($requirement) => $requirementKey($requirement))
             ->values();
+
+        // Keep only the newest uploaded file for each logical requirement.
         $latestDocuments = $applicant->documents
             ->sortByDesc('id')
-            ->unique('pmbm_document_requirement_id')
-            ->keyBy('pmbm_document_requirement_id');
+            ->filter(fn ($document) => $document->requirement)
+            ->unique(fn ($document) => $requirementKey($document->requirement))
+            ->keyBy(fn ($document) => $requirementKey($document->requirement));
+
         $documentReviews = $requirements->map(fn ($requirement) => [
             'requirement' => $requirement,
-            'document' => $latestDocuments->get($requirement->id),
+            'document' => $latestDocuments->get($requirementKey($requirement)),
         ]);
 
         return view('pmbm.admin.show', [
