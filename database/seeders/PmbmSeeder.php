@@ -21,7 +21,10 @@ class PmbmSeeder extends Seeder
             'is_open' => false,
             'minimum_initial_payment_percent' => 50,
         ]);
-        $this->seedDefaults($period);
+
+        if ($period->wasRecentlyCreated) {
+            $this->seedDefaults($period);
+        }
     }
 
     public function seedDefaults(PmbmPeriod $period): void
