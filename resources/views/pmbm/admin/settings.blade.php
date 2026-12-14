@@ -90,6 +90,28 @@
         });
     </script>
 </x-ui.card>
-<x-ui.card><h2 class="mb-4 font-bold">Persyaratan Dokumen</h2><form method="post" action="{{ route('pmbm.admin.settings.documents') }}" class="space-y-3">@csrf @method('put')@foreach($period->documentRequirements as $item)<div class="flex flex-wrap items-center gap-4"><span class="min-w-48">{{ $item->label }}</span><label><input type="hidden" name="items[{{ $item->id }}][is_active]" value="0"><input type="checkbox" name="items[{{ $item->id }}][is_active]" value="1" @checked($item->is_active)> Aktif</label><label><input type="hidden" name="items[{{ $item->id }}][is_required]" value="0"><input type="checkbox" name="items[{{ $item->id }}][is_required]" value="1" @checked($item->is_required)> Wajib</label></div>@endforeach<button class="btn btn-primary">Simpan Persyaratan</button></form><form method="post" action="{{ route('pmbm.admin.settings.documents.add') }}" class="mt-5 flex flex-wrap gap-2">@csrf<input class="input" name="code" placeholder="Kode unik" required><input class="input" name="label" placeholder="Nama dokumen" required><label><input type="checkbox" name="is_required" value="1"> Wajib</label><button class="btn btn-secondary">Tambah Dokumen</button></form></x-ui.card>
+<x-ui.card>
+    <h2 class="mb-2 font-bold">Persyaratan Dokumen</h2>
+    <p class="mb-4 text-sm text-slate-600">Setiap jenis dokumen ditampilkan satu kali. Jika data lama memiliki nama berulang, perubahan berlaku untuk semua entri dengan nama yang sama.</p>
+    <form method="post" action="{{ route('pmbm.admin.settings.documents') }}" class="space-y-3">
+        @csrf
+        @method('put')
+        @foreach($period->documentRequirements->unique(fn ($item) => mb_strtolower(trim($item->label)))->values() as $item)
+            <div class="grid gap-3 border-b border-slate-100 pb-3 sm:grid-cols-[minmax(12rem,1fr)_7rem_7rem] sm:items-center">
+                <span class="font-medium">{{ $item->label }}</span>
+                <label class="flex items-center gap-2"><input type="hidden" name="items[{{ $item->id }}][is_active]" value="0"><input type="checkbox" name="items[{{ $item->id }}][is_active]" value="1" @checked($item->is_active)> Aktif</label>
+                <label class="flex items-center gap-2"><input type="hidden" name="items[{{ $item->id }}][is_required]" value="0"><input type="checkbox" name="items[{{ $item->id }}][is_required]" value="1" @checked($item->is_required)> Wajib</label>
+            </div>
+        @endforeach
+        <button class="btn btn-primary">Simpan Persyaratan</button>
+    </form>
+    <form method="post" action="{{ route('pmbm.admin.settings.documents.add') }}" class="mt-5 flex flex-wrap gap-2">
+        @csrf
+        <input class="input" name="code" placeholder="Kode unik" required>
+        <input class="input" name="label" placeholder="Nama dokumen" required>
+        <label class="flex items-center gap-2"><input type="checkbox" name="is_required" value="1"> Wajib</label>
+        <button class="btn btn-secondary">Tambah Dokumen</button>
+    </form>
+</x-ui.card>
 <x-ui.card><h2 class="mb-4 font-bold">Pertanyaan Wawancara</h2><ul>@foreach($period->interviewQuestions as $question)<li>{{ $question->audience === 'parent' ? 'Orang tua' : 'Anak' }} · {{ $question->question }}</li>@endforeach</ul><form method="post" action="{{ route('pmbm.admin.settings.questions.add') }}" class="mt-5 flex flex-wrap gap-2">@csrf<select class="input" name="audience"><option value="parent">Orang tua</option><option value="child">Anak</option></select><input class="input" name="question" placeholder="Pertanyaan" required><button class="btn btn-secondary">Tambah Pertanyaan</button></form></x-ui.card>
 </div></x-layouts.app>
