@@ -126,6 +126,7 @@ class DocumentController extends Controller
             'sibling_count' => $pick($identity['sibling_count'] ?? null, data_get($legacy, 'sibling_count')),
             'aspiration' => $pick(data_get($legacy, 'aspiration')),
             'previous_school' => $pick($applicant->previous_school, data_get($legacy, 'previous_school'), data_get($legacy, 'origin_school'), data_get($legacy, 'origin_tk_ra')),
+            'origin_tk_ra' => $pick(data_get($legacy, 'origin_tk_ra')),
             'previous_school_address' => $pick($identity['previous_school_address'] ?? null, data_get($legacy, 'previous_school_address'), data_get($legacy, 'origin_school_address')),
             'family_card_number' => $pick($applicant->family_card_number, data_get($legacy, 'family_card_number')),
             'head_of_family' => $pick($applicant->head_of_family, data_get($legacy, 'head_of_family'), data_get($legacy, 'family_head_name')),
