@@ -30,7 +30,7 @@ enum PmbmStatus: string
         return match ($this) {
             self::Draft => 'Draft', self::FormSubmitted, self::Submitted => 'Formulir Dikirim',
             self::WaitingPayment => 'Menunggu Pembayaran', self::PaymentVerification => 'Verifikasi Pembayaran',
-            self::PaymentConfirmed, self::InitialPaymentVerified => 'Pembayaran Terkonfirmasi', self::Legacy => 'Status lama', self::WaitingFitting => 'Menunggu Fitting',
+            self::PaymentConfirmed => 'Pembayaran Terkonfirmasi', self::InitialPaymentVerified => 'Pembayaran Awal Terverifikasi', self::Legacy => 'Status lama', self::WaitingFitting => 'Menunggu Fitting',
             self::FittingCompleted => 'Fitting Selesai', self::WaitingDocumentVerification => 'Verifikasi Dokumen',
             self::DocumentVerified => 'Dokumen Terverifikasi', self::WaitingInterview => 'Menunggu Wawancara',
             self::InterviewCompleted => 'Wawancara Selesai', self::WaitingDecision => 'Menunggu Keputusan',
