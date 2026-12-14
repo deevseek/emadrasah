@@ -18,6 +18,7 @@ class PeriodSettingsController extends Controller
         $period = PmbmPeriod::query()->with('academicYear', 'feeItems', 'documentRequirements', 'interviewQuestions')->latest()->first();
         if (! $period) return redirect()->route('pmbm.admin.settings.create');
         $feeComponents = collect();
+        $hasLegacyFeeItems = false;
         if (Schema::hasTable('pmbm_settings')
             && Schema::hasColumn('pmbm_settings', 'fee_items')
             && Schema::hasColumn('pmbm_settings', 'academic_year_id')) {
@@ -29,6 +30,7 @@ class PeriodSettingsController extends Controller
                 : null;
 
             if (is_array($legacyItems)) {
+                $hasLegacyFeeItems = true;
                 $feeComponents = collect($legacyItems)
                     ->filter(fn ($item) => is_array($item))
                     ->map(fn ($item) => [
@@ -40,9 +42,9 @@ class PeriodSettingsController extends Controller
             }
         }
 
-        if ($feeComponents->isEmpty()) {
+        if (! $hasLegacyFeeItems) {
             $grouped = [];
-            foreach ($period->feeItems as $feeItem) {
+            foreach ($period->feeItems->where('is_active', true) as $feeItem) {
                 $label = preg_replace('/\\s+\\((Putra|Putri)\\)$/u', '', $feeItem->label);
                 $label = $label ?: $feeItem->label;
                 $grouped[$label] ??= ['name' => $label, 'male' => 0, 'female' => 0];
