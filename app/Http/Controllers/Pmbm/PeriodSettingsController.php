@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Pmbm;
+namespace App\\Http\\Controllers\\Pmbm;
 
-use App\Http\Controllers\Controller;
-use App\Models\PmbmPeriod;
-use App\Models\AcademicYear;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\\Http\\Controllers\\Controller;
+use App\\Models\\PmbmPeriod;
+use App\\Models\\AcademicYear;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Schema;
 
 class PeriodSettingsController extends Controller
 {
@@ -197,7 +197,18 @@ class PeriodSettingsController extends Controller
     {
         $data = $request->validate(['code' => ['required', 'alpha_dash', 'max:60'], 'label' => ['required', 'string', 'max:150'], 'is_required' => ['nullable', 'boolean']]);
         $period = PmbmPeriod::query()->latest()->firstOrFail();
-        $period->documentRequirements()->firstOrCreate(['code' => $data['code']], ['label' => $data['label'], 'is_required' => (bool) ($data['is_required'] ?? false), 'is_active' => true]);
+        $attributes = [
+            'label' => $data['label'],
+            'is_required' => (bool) ($data['is_required'] ?? false),
+            'is_active' => true,
+        ];
+
+        // Legacy production schemas require name and have no default for it.
+        if (Schema::hasColumn('pmbm_document_requirements', 'name')) {
+            $attributes['name'] = $data['label'];
+        }
+
+        $period->documentRequirements()->firstOrCreate(['code' => $data['code']], $attributes);
         activity('pmbm')->causedBy($request->user())->performedOn($period)->log('Persyaratan dokumen PMBM ditambahkan.');
         return back()->with('success', 'Persyaratan ditambahkan.');
     }
