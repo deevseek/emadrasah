@@ -15,7 +15,7 @@ class PmbmPaymentService
 {
     public function __construct(private readonly PmbmRegistrationService $registration, private readonly PmbmReadinessService $readiness, private readonly PmbmWorkflowService $workflow) {}
 
-    /** @return array{total:float,minimum_percent:int,minimum_initial:float,verified:float,remaining:float,initial_verified:float,initial_satisfied:bool} */
+    /** @return array{total:float,minimum_percent:float,minimum_initial:float,verified:float,remaining:float,initial_verified:float,initial_satisfied:bool} */
     public function summary(PmbmApplicant $applicant): array
     {
         $setting = PmbmSetting::query()->where('academic_year_id', $applicant->academic_year_id)->first();
@@ -24,7 +24,7 @@ class PmbmPaymentService
 
             return max(0, (float) $value);
         });
-        $percent = min(100, max(0, (int) ($setting?->minimum_initial_payment_percent ?? 50)));
+        $percent = min(100, max(0, (float) ($setting?->minimum_initial_payment_percent ?? 50)));
         $minimum = round($total * $percent / 100, 2);
         $verified = (float) $applicant->payments()->where('status', PaymentStatus::Verified)->sum('amount');
         $initial = (float) $applicant->payments()->where('payment_stage', PaymentStage::Initial)->where('status', PaymentStatus::Verified)->sum('amount');
