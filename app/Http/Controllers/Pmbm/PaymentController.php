@@ -11,7 +11,6 @@ use App\\Http\\Requests\\Pmbm\\StorePaymentRequest;
 use App\\Models\\PmbmApplicant;
 use App\\Models\\PmbmPayment;
 use App\\Services\\Pmbm\\PaymentRegisterService;
-use App\\Services\\Pmbm\\PaymentService;
 use App\\Services\\Pmbm\\PmbmPaymentService;
 use Illuminate\\Support\\Facades\\Storage;
 use Symfony\\Component\\HttpFoundation\\StreamedResponse;
@@ -23,11 +22,20 @@ class PaymentController extends Controller
         return view('pmbm.admin.payments', $register->data($request->validated()));
     }
 
-    public function upload(ProcessRequest $request, PmbmApplicant $applicant, PaymentService $service)
+    public function upload(ProcessRequest $request, PmbmApplicant $applicant, PmbmPaymentService $service)
     {
         abort_unless(hash_equals($applicant->status_token_hash, hash('sha256', (string) $request->input('token'))), 404);
         $data = $request->validated();
-        $service->record($applicant, (int) $data['amount'], $data['method'], $request->file('proof'), null);
+        $stage = in_array($applicant->status, [\\App\\Enums\\Pmbm\\ApplicantStatus::Accepted, \\App\\Enums\\Pmbm\\ApplicantStatus::RegistrationPaymentPending, \\App\\Enums\\Pmbm\\ApplicantStatus::RegistrationPaymentPartial], true)
+            ? \\App\\Enums\\Pmbm\\PaymentStage::Registration
+            : \\App\\Enums\\Pmbm\\PaymentStage::Initial;
+        $service->record($applicant, [
+            'payment_stage' => $stage,
+            'amount' => $data['amount'],
+            'payment_method' => $data['method'] === 'transfer' ? 'bank_transfer' : $data['method'],
+            'paid_at' => now(),
+            'proof' => $request->file('proof'),
+        ]);
 
         return back()->with('success', 'Bukti pembayaran diterima untuk diperiksa.');
     }
