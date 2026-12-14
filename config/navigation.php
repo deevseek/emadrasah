@@ -71,11 +71,10 @@ return [
     ]],
     ['label'=>'SPMB','items'=>[
         ['label'=>'Dashboard SPMB','route'=>'pmbm.admin.dashboard','active'=>'pmbm.admin.dashboard','permission'=>'pmbm.dashboard.view','icon'=>'dashboard'],
-        ['label'=>'Pendaftar','route'=>'pmbm.applicants.index','active'=>'pmbm.applicants.index|pmbm.applicants.show|pmbm.applicants.edit','permission'=>'pmbm.applicant.view','icon'=>'students'],
-        ['label'=>'Pendaftaran Offline','route'=>'pmbm.applicants.create','active'=>'pmbm.applicants.create','permission'=>'pmbm.applicant.create','icon'=>'document'],
-        ['label'=>'Pembayaran','route'=>'pmbm.payments.index','active'=>'pmbm.payments.*','permission'=>'pmbm.payment.view','icon'=>'document'],
-        ['label'=>'Laporan','route'=>'pmbm.reports.index','active'=>'pmbm.reports.*','permission'=>'pmbm.report.view','icon'=>'filter'],
-        ['label'=>'Pengaturan Penerimaan','route'=>'pmbm.settings.index','active'=>'pmbm.settings.*','permission'=>'pmbm.settings.view','icon'=>'settings'],
+        ['label'=>'Pendaftar','route'=>'pmbm.admin.index','active'=>'pmbm.admin.index|pmbm.admin.show','permission'=>'pmbm.applicant.view','icon'=>'students'],
+        ['label'=>'Pendaftaran Offline','route'=>'pmbm.admin.create','active'=>'pmbm.admin.create','permission'=>'pmbm.applicant.create','icon'=>'document'],
+        ['label'=>'Laporan','route'=>'pmbm.admin.report.index','active'=>'pmbm.admin.report.*','permission'=>'pmbm.report.view','icon'=>'filter'],
+        ['label'=>'Pengaturan Penerimaan','route'=>'pmbm.admin.settings.edit','active'=>'pmbm.admin.settings.*','permission'=>'pmbm.settings.view','icon'=>'settings'],
     ]],
     ['label'=>'Keuangan','items'=>[
         ['label'=>'Dashboard Keuangan','route'=>'finance.dashboard','active'=>'finance.dashboard','permission'=>'finance.dashboard.view','icon'=>'dashboard'],
