@@ -52,16 +52,42 @@ class ProcessService
         abort_unless($actor->can('pmbm.document.verify'), 403);
         DB::transaction(function () use ($applicant, $document, $data, $actor): void {
             $applicant = PmbmApplicant::query()->lockForUpdate()->findOrFail($applicant->id);
-            $this->requireStatus($applicant, PmbmStatus::WaitingDocumentVerification);
+            if ($applicant->status === PmbmStatus::Submitted) {
+                app(WorkflowService::class)->transition(
+                    $applicant,
+                    PmbmStatus::WaitingDocumentVerification,
+                    $actor,
+                    'Melanjutkan verifikasi dokumen pendaftar lama.',
+                );
+            } else {
+                $this->requireStatus($applicant, PmbmStatus::WaitingDocumentVerification);
+            }
             $document = PmbmDocument::query()->findOrFail($document->id);
             if ($document->pmbm_applicant_id !== $applicant->id) abort(404);
             $latestId = $applicant->documents()->where('pmbm_document_requirement_id', $document->pmbm_document_requirement_id)->max('id');
             if ($latestId !== $document->id) throw ValidationException::withMessages(['document' => 'Hanya versi dokumen terbaru yang dapat diperiksa.']);
             $document->update(['status' => $data['status'], 'verification_note' => $data['verification_note'] ?? null, 'verified_by' => $actor->id, 'verified_at' => now()]);
             activity('pmbm')->causedBy($actor)->performedOn($applicant)->withProperties(['document_id' => $document->id, 'status' => $data['status']])->log('Dokumen PMBM diperiksa.');
-            $required = $applicant->period->documentRequirements()->where('is_required', true)->where('is_active', true)->pluck('id');
-            $latest = $applicant->documents()->orderByDesc('id')->get()->unique('pmbm_document_requirement_id')->keyBy('pmbm_document_requirement_id');
-            if ($required->every(fn ($id) => $latest->get($id)?->status === 'valid')) app(WorkflowService::class)->transition($applicant, PmbmStatus::DocumentVerified, $actor);
+            $requirementKey = static fn ($requirement): string => mb_strtolower(trim((string) (
+                $requirement->label ?: $requirement->name ?: $requirement->code
+            )));
+            $requiredKeys = $applicant->period->documentRequirements()
+                ->where('is_required', true)
+                ->where('is_active', true)
+                ->get()
+                ->map($requirementKey)
+                ->unique()
+                ->values();
+            $latest = $applicant->documents()
+                ->with('requirement')
+                ->orderByDesc('id')
+                ->get()
+                ->filter(fn ($uploadedDocument) => $uploadedDocument->requirement)
+                ->unique(fn ($uploadedDocument) => $requirementKey($uploadedDocument->requirement))
+                ->keyBy(fn ($uploadedDocument) => $requirementKey($uploadedDocument->requirement));
+            if ($requiredKeys->every(fn ($key) => $latest->get($key)?->status === 'valid')) {
+                app(WorkflowService::class)->transition($applicant, PmbmStatus::DocumentVerified, $actor);
+            }
         });
         if ($data['status'] === 'needs_revision' && $applicant->guardian_email) {
             try {
