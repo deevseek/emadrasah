@@ -208,7 +208,16 @@ class PeriodSettingsController extends Controller
     {
         $data = $request->validate(['code' => ['required', 'alpha_dash', 'max:60'], 'label' => ['required', 'string', 'max:150'], 'is_required' => ['nullable', 'boolean']]);
         $period = PmbmPeriod::query()->latest()->firstOrFail();
-        $period->documentRequirements()->firstOrCreate(['code' => $data['code']], ['label' => $data['label'], 'is_required' => (bool) ($data['is_required'] ?? false), 'is_active' => true]);
+        $attributes = [
+            'label' => $data['label'],
+            'is_required' => (bool) ($data['is_required'] ?? false),
+            'is_active' => true,
+        ];
+        if (Schema::hasColumn('pmbm_document_requirements', 'name')) {
+            $attributes['name'] = $data['label'];
+        }
+
+        $period->documentRequirements()->firstOrCreate(['code' => $data['code']], $attributes);
         activity('pmbm')->causedBy($request->user())->performedOn($period)->log('Persyaratan dokumen PMBM ditambahkan.');
         return back()->with('success', 'Persyaratan ditambahkan.');
     }
