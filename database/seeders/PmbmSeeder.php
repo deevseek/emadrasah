@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Models\AcademicYear;
 use App\Models\PmbmPeriod;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
 
 class PmbmSeeder extends Seeder
 {
@@ -39,19 +40,24 @@ class PmbmSeeder extends Seeder
                 })
                 ->first();
 
+            $attributes = [
+                'code' => $code,
+                'label' => $label,
+                'sort_order' => $index + 1,
+            ];
+
+            // Produksi lama memiliki kolom wajib "name" di samping kolom "label".
+            if (Schema::hasColumn('pmbm_document_requirements', 'name')) {
+                $attributes['name'] = $label;
+            }
+
             if ($existingRequirement) {
-                $existingRequirement->update([
-                    'code' => $code,
-                    'label' => $label,
-                    'sort_order' => $index + 1,
-                ]);
+                $existingRequirement->update($attributes);
             } else {
                 $period->documentRequirements()->create([
-                    'code' => $code,
-                    'label' => $label,
+                    ...$attributes,
                     'is_required' => $required,
                     'is_active' => true,
-                    'sort_order' => $index + 1,
                 ]);
             }
         }
