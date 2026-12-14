@@ -34,7 +34,7 @@ class ReportController extends Controller
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Nomor', 'Nama', 'Tahun Pelajaran', 'Sumber', 'Status', 'Total Biaya', 'Terbayar', 'Sisa', 'Fitting', 'Wawancara']);
             $this->query($request)->orderBy('id')->chunk(500, function ($rows) use ($output): void {
-                foreach ($rows as $row) fputcsv($output, [$row->registration_number, $this->csvSafe($row->full_name), $row->period->academicYear->name, $row->registration_source, $row->status->value, $row->total_fee, $row->paid_amount, $row->remaining_amount, $row->fitting?->completed_at?->format('Y-m-d H:i') ?? '', $row->interview?->completed_at?->format('Y-m-d H:i') ?? '']);
+                foreach ($rows as $row) fputcsv($output, [$row->registration_number, $this->csvSafe($row->full_name), $row->period?->academicYear?->name ?? 'Tahun ajaran tidak tersedia', $row->registration_source, $row->status->value, $row->total_fee, $row->paid_amount, $row->remaining_amount, $row->fitting?->completed_at?->format('Y-m-d H:i') ?? '', $row->interview?->completed_at?->format('Y-m-d H:i') ?? '']);
             });
             fclose($output);
         }, 'laporan-pmbm.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
