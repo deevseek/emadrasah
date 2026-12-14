@@ -70,8 +70,6 @@ return new class extends Migration {
 
         $this->ensureDocumentRequirementCompatibility();
         $this->ensureApplicantPeriodCompatibility();
-        $this->migrateLegacyDocuments();
-
         if (Schema::hasTable('pmbm_document_requirements')
             && Schema::hasColumn('pmbm_document_requirements', 'pmbm_period_id')
             && Schema::hasColumn('pmbm_document_requirements', 'setting_id')) {
@@ -88,6 +86,8 @@ return new class extends Migration {
                 }
             }
         }
+
+        $this->migrateLegacyDocuments();
     }
 
     private function ensureDocumentRequirementCompatibility(): void
