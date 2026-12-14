@@ -16,8 +16,7 @@ return new class extends Migration {
         }
 
         $isLegacySchema = Schema::hasColumn('pmbm_interview_questions', 'code')
-            && Schema::hasColumn('pmbm_interview_questions', 'active')
-            && ! Schema::hasColumn('pmbm_interview_questions', 'audience');
+            && Schema::hasColumn('pmbm_interview_questions', 'active');
 
         if (! Schema::hasColumn('pmbm_interview_questions', 'pmbm_period_id')) {
             Schema::table('pmbm_interview_questions', function (Blueprint $table): void {
