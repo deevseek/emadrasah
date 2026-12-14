@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Illuminate\\Database\\Migrations\\Migration;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     public function up(): void
@@ -49,7 +49,7 @@ return new class extends Migration {
             $phone = $this->value($setting, 'panitia_phone');
             $email = $this->value($setting, 'panitia_email');
             $location = $this->value($setting, 'location');
-            $contact = implode("\\n", array_filter([
+            $contact = implode("\n", array_filter([
                 $phone ? 'Telepon: '.$phone : null,
                 $email ? 'Email: '.$email : null,
                 $location ? 'Lokasi: '.$location : null,
