@@ -7,7 +7,6 @@ namespace Database\Seeders;
 use App\Models\AcademicYear;
 use App\Models\PmbmPeriod;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Schema;
 
 class PmbmSeeder extends Seeder
 {
@@ -21,10 +20,7 @@ class PmbmSeeder extends Seeder
             'is_open' => false,
             'minimum_initial_payment_percent' => 50,
         ]);
-
-        if ($period->wasRecentlyCreated) {
-            $this->seedDefaults($period);
-        }
+        $this->seedDefaults($period);
     }
 
     public function seedDefaults(PmbmPeriod $period): void
@@ -36,33 +32,12 @@ class PmbmSeeder extends Seeder
             ['previous_school_certificate', 'Ijazah TK/RA', false],
             ['photo', 'Pas Foto', false],
         ] as $index => [$code, $label, $required]) {
-            $existingRequirement = $period->documentRequirements()
-                ->where(function ($query) use ($code, $label): void {
-                    $query->where('code', $code)
-                        ->orWhereRaw('LOWER(TRIM(label)) = ?', [mb_strtolower(trim($label))]);
-                })
-                ->first();
-
-            $attributes = [
-                'code' => $code,
+            $period->documentRequirements()->firstOrCreate(['code' => $code], [
                 'label' => $label,
+                'is_required' => $required,
+                'is_active' => true,
                 'sort_order' => $index + 1,
-            ];
-
-            // Produksi lama memiliki kolom wajib "name" di samping kolom "label".
-            if (Schema::hasColumn('pmbm_document_requirements', 'name')) {
-                $attributes['name'] = $label;
-            }
-
-            if ($existingRequirement) {
-                $existingRequirement->update($attributes);
-            } else {
-                $period->documentRequirements()->create([
-                    ...$attributes,
-                    'is_required' => $required,
-                    'is_active' => true,
-                ]);
-            }
+            ]);
         }
         foreach ([
             ['Pendaftaran', 75000, 'all'],
