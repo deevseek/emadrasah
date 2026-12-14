@@ -54,8 +54,8 @@ class RegistrationService
                     }
                 }
                 $totalFee = (int) $period->feeItems()->where('is_active', true)->whereIn('applies_to', ['all', $data['gender']])->sum('amount');
-                $percent = (int) $period->minimum_initial_payment_percent;
-                $initialAmount = intdiv($totalFee * $percent + 99, 100);
+                $percent = round((float) $period->minimum_initial_payment_percent, 2);
+                $initialAmount = (int) ceil($totalFee * $percent / 100);
                 $period->increment('last_number');
                 $token = Str::random(48);
                 $number = implode('-', [$period->number_prefix, substr($period->academicYear->name, 0, 4), str_pad((string) $period->last_number, 4, '0', STR_PAD_LEFT)]);
