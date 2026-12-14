@@ -49,7 +49,25 @@ class AdminApplicantController extends Controller
     public function show(PmbmApplicant $applicant, Request $request)
     {
         abort_unless($request->user()?->can('pmbm.applicant.view'), 403);
-        $applicant->load('period.academicYear', 'period.interviewQuestions', 'documents.requirement', 'histories', 'payments', 'fitting', 'interview', 'observation');
-        return view('pmbm.admin.show', ['applicant' => $applicant, 'sensitive' => $request->user()->can('pmbm.applicant.view-sensitive')]);
+        $applicant->load('period.academicYear', 'period.interviewQuestions', 'period.documentRequirements', 'documents.requirement', 'histories', 'payments', 'fitting', 'interview', 'observation');
+        $requirements = ($applicant->period?->documentRequirements ?? collect())
+            ->where('is_active', true)
+            ->merge($applicant->documents->pluck('requirement')->filter())
+            ->unique('id')
+            ->values();
+        $latestDocuments = $applicant->documents
+            ->sortByDesc('id')
+            ->unique('pmbm_document_requirement_id')
+            ->keyBy('pmbm_document_requirement_id');
+        $documentReviews = $requirements->map(fn ($requirement) => [
+            'requirement' => $requirement,
+            'document' => $latestDocuments->get($requirement->id),
+        ]);
+
+        return view('pmbm.admin.show', [
+            'applicant' => $applicant,
+            'sensitive' => $request->user()->can('pmbm.applicant.view-sensitive'),
+            'documentReviews' => $documentReviews,
+        ]);
     }
 }
