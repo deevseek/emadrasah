@@ -45,6 +45,7 @@ Route::middleware(['auth', 'active', 'force-password-change'])->prefix('pmbm')->
     Route::get('/create', [AdminApplicantController::class, 'create'])->middleware('permission:pmbm.applicant.create')->name('create');
     Route::post('/', [AdminApplicantController::class, 'store'])->middleware('permission:pmbm.applicant.create')->name('store');
     Route::post('/draft', [DraftController::class, 'save'])->middleware('permission:pmbm.applicant.create')->name('draft.save');
+    Route::get('/payments', [PaymentController::class, 'index'])->middleware('permission:pmbm.payment.view')->name('payments.index');
     Route::post('/{applicant}/payments', [PaymentController::class, 'record'])->middleware('permission:pmbm.payment.record')->name('payment.record');
     Route::post('/{applicant}/payments/{payment}/verify', [PaymentController::class, 'verify'])->middleware('permission:pmbm.payment.verify')->name('payment.verify');
     Route::get('/{applicant}/payments/{payment}/proof', [PaymentController::class, 'proof'])->middleware('permission:pmbm.payment.view')->name('payment.proof');
