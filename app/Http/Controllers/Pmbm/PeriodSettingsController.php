@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Pmbm;
+namespace App\Http\Controllers\Pmbm;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\PmbmPeriod;
-use App\\Models\\AcademicYear;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use App\Http\Controllers\Controller;
+use App\Models\PmbmPeriod;
+use App\Models\AcademicYear;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PeriodSettingsController extends Controller
 {
@@ -45,7 +45,7 @@ class PeriodSettingsController extends Controller
         if (! $hasLegacyFeeItems) {
             $grouped = [];
             foreach ($period->feeItems->where('is_active', true) as $feeItem) {
-                $label = preg_replace('/\\s+\\((Putra|Putri)\\)$/u', '', $feeItem->label);
+                $label = preg_replace('/\s+\((Putra|Putri)\)$/u', '', $feeItem->label);
                 $label = $label ?: $feeItem->label;
                 $grouped[$label] ??= ['name' => $label, 'male' => 0, 'female' => 0];
 
@@ -99,7 +99,7 @@ class PeriodSettingsController extends Controller
             'quota' => ['nullable', 'integer', 'min:1'],
             'opens_at' => ['nullable', 'date'],
             'closes_at' => ['nullable', 'date', 'after_or_equal:opens_at'],
-            'minimum_initial_payment_percent' => ['required', 'numeric', 'between:1,100', 'regex:/^\\d+(?:\\.\\d{1,2})?$/'],
+            'minimum_initial_payment_percent' => ['required', 'numeric', 'between:1,100', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'requirements' => ['nullable', 'string', 'max:5000'],
             'contact' => ['nullable', 'string', 'max:2000'],
             'payment_instructions' => ['nullable', 'string', 'max:3000'],
