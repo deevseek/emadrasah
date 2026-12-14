@@ -88,8 +88,8 @@ class DocumentController extends Controller
 
             return '—';
         };
-        $date = static function (mixed $value): ?\\Illuminate\\Support\\Carbon {
-            return blank($value) ? null : \\Illuminate\\Support\\Carbon::parse($value);
+        $date = static function (mixed $value): ?\Illuminate\Support\Carbon {
+            return blank($value) ? null : \Illuminate\Support\Carbon::parse($value);
         };
 
         $fatherName = $pick($father['name'] ?? null, data_get($legacy, 'father_name'), data_get($legacy, 'father.name'));
@@ -167,6 +167,7 @@ class DocumentController extends Controller
             'mother_birth_date' => $date($mother['birth_date'] ?? data_get($legacy, 'mother_birth_date')),
             'guardian_name' => $guardianName,
             'guardian_relationship' => $pick($guardian['relationship'] ?? null, data_get($legacy, 'guardian.relationship'), data_get($legacy, 'guardian_relationship')),
+            'guardian_nik' => $pick($guardian['nik'] ?? null, data_get($legacy, 'guardian.nik'), data_get($legacy, 'guardian_nik'), $guardianType === 'father' ? ($father['nik'] ?? data_get($legacy, 'father_nik')) : null, $guardianType === 'mother' ? ($mother['nik'] ?? data_get($legacy, 'mother_nik')) : null),
             'guardian_citizenship' => $pick($guardian['citizenship'] ?? null, data_get($legacy, 'guardian.citizenship'), data_get($legacy, 'guardian_citizenship')),
             'guardian_address' => $pick($guardian['address'] ?? null, data_get($legacy, 'guardian.address'), data_get($legacy, 'guardian_address')),
             'guardian_domicile' => $pick($guardian['domicile'] ?? null, data_get($legacy, 'guardian.domicile'), data_get($legacy, 'guardian_domicile')),
