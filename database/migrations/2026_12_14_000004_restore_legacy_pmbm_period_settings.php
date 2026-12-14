@@ -38,7 +38,7 @@ return new class extends Migration {
 
                     $attributes = [
                         'academic_year_id' => $setting->academic_year_id,
-                        'number_prefix' => $this->value($setting, 'registration_prefix', 'PMBM-MIMNU'),
+                        'number_prefix' => substr((string) $this->value($setting, 'registration_prefix', 'PMBM-MIMNU'), 0, 30),
                         'quota' => $this->value($setting, 'quota_total'),
                         'opens_at' => $this->dateOnly($this->value($setting, 'registration_open_at')),
                         'closes_at' => $this->dateOnly($this->value($setting, 'registration_close_at')),
@@ -217,8 +217,8 @@ return new class extends Migration {
                     $code = substr($baseCode, 0, 80).'-'.$suffix++;
                 }
 
-                $label = trim((string) $this->value($legacyDocument, 'original_name', $documentType));
-                $label = $label !== '' ? substr($label, 0, 150) : substr($documentType, 0, 150);
+                $label = trim(str_replace(['_', '-'], ' ', $documentType));
+                $label = $label !== '' ? substr(ucfirst($label), 0, 150) : 'Dokumen pendaftar';
                 $sortOrder = ((int) DB::table('pmbm_document_requirements')
                     ->where('pmbm_period_id', $periodId)
                     ->max('sort_order')) + 1;
@@ -361,9 +361,9 @@ return new class extends Migration {
         return $value ? substr((string) $value, 0, 10) : null;
     }
 
-    private function value(object $row, string $column, mixed $default = null): mixed
+    private function value(?object $row, string $column, mixed $default = null): mixed
     {
-        return property_exists($row, $column) ? $row->{$column} : $default;
+        return $row !== null && property_exists($row, $column) ? $row->{$column} : $default;
     }
 
     public function down(): void
