@@ -32,12 +32,28 @@ class PmbmSeeder extends Seeder
             ['previous_school_certificate', 'Ijazah TK/RA', false],
             ['photo', 'Pas Foto', false],
         ] as $index => [$code, $label, $required]) {
-            $period->documentRequirements()->firstOrCreate(['code' => $code], [
-                'label' => $label,
-                'is_required' => $required,
-                'is_active' => true,
-                'sort_order' => $index + 1,
-            ]);
+            $existingRequirement = $period->documentRequirements()
+                ->where(function ($query) use ($code, $label): void {
+                    $query->where('code', $code)
+                        ->orWhereRaw('LOWER(TRIM(label)) = ?', [mb_strtolower(trim($label))]);
+                })
+                ->first();
+
+            if ($existingRequirement) {
+                $existingRequirement->update([
+                    'code' => $code,
+                    'label' => $label,
+                    'sort_order' => $index + 1,
+                ]);
+            } else {
+                $period->documentRequirements()->create([
+                    'code' => $code,
+                    'label' => $label,
+                    'is_required' => $required,
+                    'is_active' => true,
+                    'sort_order' => $index + 1,
+                ]);
+            }
         }
         foreach ([
             ['Pendaftaran', 75000, 'all'],
