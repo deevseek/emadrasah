@@ -23,6 +23,26 @@ class ApplicantFileController extends Controller
         return Storage::disk('local')->download($document->path);
     }
 
+    public function preview(PmbmApplicant $applicant, PmbmDocument $document)
+    {
+        abort_unless(request()->user()?->can('pmbm.document.view'), 403);
+        abort_unless($document->pmbm_applicant_id === $applicant->id, 404);
+        abort_unless(Storage::disk('local')->exists($document->path), 404);
+
+        $mimeType = match ($document->mime_type) {
+            'application/pdf' => 'application/pdf',
+            'image/jpeg' => 'image/jpeg',
+            'image/png' => 'image/png',
+            default => abort(415),
+        };
+
+        return response()->file(Storage::disk('local')->path($document->path), [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="'.basename($document->path).'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function replace(Request $request, PmbmApplicant $applicant, PmbmDocument $document)
     {
         abort_unless(hash_equals($applicant->status_token_hash, hash('sha256', (string) $request->input('token'))), 404);
