@@ -69,6 +69,109 @@ class DocumentController extends Controller
         return strtoupper(substr(hash_hmac('sha256', $type.'|'.$applicant->registration_number, (string) config('app.key')), 0, 16));
     }
 
+    private function applicationFormData(PmbmApplicant $applicant): array
+    {
+        $legacy = $applicant->data ?? [];
+        $identity = $applicant->identity_data ?? [];
+        $address = $applicant->address_data ?? [];
+        $father = $applicant->father_data ?? [];
+        $mother = $applicant->mother_data ?? [];
+        $guardian = $applicant->guardian_data ?? [];
+        $additional = $applicant->additional_data ?? [];
+
+        $pick = static function (mixed ...$values): mixed {
+            foreach ($values as $value) {
+                if (! blank($value)) {
+                    return $value;
+                }
+            }
+
+            return '—';
+        };
+        $date = static function (mixed $value): ?\\Illuminate\\Support\\Carbon {
+            return blank($value) ? null : \\Illuminate\\Support\\Carbon::parse($value);
+        };
+
+        $fatherName = $pick($father['name'] ?? null, data_get($legacy, 'father_name'), data_get($legacy, 'father.name'));
+        $motherName = $pick($mother['name'] ?? null, data_get($legacy, 'mother_name'), data_get($legacy, 'mother.name'));
+        $guardianType = data_get($legacy, 'guardian_type', $guardian['same_as'] ?? null);
+        $guardianName = $pick(
+            $applicant->guardian_name,
+            data_get($legacy, 'guardian_name'),
+            $guardianType === 'father' ? $fatherName : null,
+            $guardianType === 'mother' ? $motherName : null,
+        );
+
+        $gender = $pick($applicant->gender, data_get($legacy, 'gender'));
+        $gender = in_array(strtolower((string) $gender), ['male', 'laki-laki', 'laki laki'], true)
+            ? 'Laki-laki'
+            : (in_array(strtolower((string) $gender), ['female', 'perempuan'], true) ? 'Perempuan' : $gender);
+        $nationality = strtoupper((string) $pick(
+            $identity['nationality'] ?? null,
+            data_get($legacy, 'nationality'),
+            data_get($legacy, 'citizenship'),
+        ));
+
+        return [
+            'full_name' => $pick($applicant->full_name, data_get($legacy, 'full_name')),
+            'nickname' => $pick($applicant->nickname, data_get($legacy, 'nickname')),
+            'nik' => $pick($applicant->nik, data_get($legacy, 'nik')),
+            'nisn' => $pick($applicant->nisn, data_get($legacy, 'nisn')),
+            'gender' => $gender,
+            'birth_place' => $pick($applicant->birth_place, data_get($legacy, 'birth_place')),
+            'birth_date' => $date($applicant->birth_date ?? data_get($legacy, 'birth_date')),
+            'religion' => $pick($applicant->religion, data_get($legacy, 'religion')),
+            'nationality' => $nationality === 'WNI' || $nationality === 'WNA' ? $nationality : 'WNI',
+            'child_order' => $pick($identity['child_order'] ?? null, data_get($legacy, 'child_order')),
+            'sibling_count' => $pick($identity['sibling_count'] ?? null, data_get($legacy, 'sibling_count')),
+            'aspiration' => $pick(data_get($legacy, 'aspiration')),
+            'previous_school' => $pick($applicant->previous_school, data_get($legacy, 'previous_school'), data_get($legacy, 'origin_school'), data_get($legacy, 'origin_tk_ra')),
+            'previous_school_address' => $pick($identity['previous_school_address'] ?? null, data_get($legacy, 'previous_school_address'), data_get($legacy, 'origin_school_address')),
+            'family_card_number' => $pick($applicant->family_card_number, data_get($legacy, 'family_card_number')),
+            'head_of_family' => $pick($applicant->head_of_family, data_get($legacy, 'head_of_family'), data_get($legacy, 'family_head_name')),
+            'address' => $pick($address['address'] ?? null, data_get($legacy, 'address'), data_get($legacy, 'address_street')),
+            'rt' => $pick($address['rt'] ?? null, data_get($legacy, 'rt')),
+            'rw' => $pick($address['rw'] ?? null, data_get($legacy, 'rw')),
+            'hamlet' => $pick($address['hamlet'] ?? null, data_get($legacy, 'hamlet')),
+            'village' => $pick($address['village'] ?? null, data_get($legacy, 'village')),
+            'district' => $pick($address['district'] ?? null, data_get($legacy, 'district')),
+            'city' => $pick($address['city'] ?? null, data_get($legacy, 'city')),
+            'province' => $pick($address['province'] ?? null, data_get($legacy, 'province')),
+            'postal_code' => $pick($address['postal_code'] ?? null, data_get($legacy, 'postal_code')),
+            'father_name' => $fatherName,
+            'father_nik' => $pick($father['nik'] ?? null, data_get($legacy, 'father.nik'), data_get($legacy, 'father_nik')),
+            'father_status' => $pick($father['status'] ?? null, data_get($legacy, 'father.status'), data_get($legacy, 'father_status')),
+            'father_education' => $pick($father['education'] ?? null, data_get($legacy, 'father.education'), data_get($legacy, 'father_education')),
+            'father_occupation' => $pick($father['occupation'] ?? null, $father['job'] ?? null, data_get($legacy, 'father.occupation'), data_get($legacy, 'father.job'), data_get($legacy, 'father_occupation'), data_get($legacy, 'father_job')),
+            'father_income' => $pick($father['income'] ?? null, data_get($legacy, 'father.income'), data_get($legacy, 'father_income')),
+            'father_phone' => $pick($father['phone'] ?? null, data_get($legacy, 'father.phone'), data_get($legacy, 'father_phone')),
+            'father_birth_place' => $pick($father['birth_place'] ?? null, data_get($legacy, 'father_birth_place')),
+            'father_birth_date' => $date($father['birth_date'] ?? data_get($legacy, 'father_birth_date')),
+            'mother_name' => $motherName,
+            'mother_nik' => $pick($mother['nik'] ?? null, data_get($legacy, 'mother.nik'), data_get($legacy, 'mother_nik')),
+            'mother_status' => $pick($mother['status'] ?? null, data_get($legacy, 'mother.status'), data_get($legacy, 'mother_status')),
+            'mother_education' => $pick($mother['education'] ?? null, data_get($legacy, 'mother.education'), data_get($legacy, 'mother_education')),
+            'mother_occupation' => $pick($mother['occupation'] ?? null, $mother['job'] ?? null, data_get($legacy, 'mother.occupation'), data_get($legacy, 'mother.job'), data_get($legacy, 'mother_occupation'), data_get($legacy, 'mother_job')),
+            'mother_income' => $pick($mother['income'] ?? null, data_get($legacy, 'mother.income'), data_get($legacy, 'mother_income')),
+            'mother_phone' => $pick($mother['phone'] ?? null, data_get($legacy, 'mother.phone'), data_get($legacy, 'mother_phone')),
+            'mother_birth_place' => $pick($mother['birth_place'] ?? null, data_get($legacy, 'mother_birth_place')),
+            'mother_birth_date' => $date($mother['birth_date'] ?? data_get($legacy, 'mother_birth_date')),
+            'guardian_name' => $guardianName,
+            'guardian_relationship' => $pick($guardian['relationship'] ?? null, data_get($legacy, 'guardian.relationship'), data_get($legacy, 'guardian_relationship')),
+            'guardian_phone' => $pick($applicant->guardian_phone, data_get($legacy, 'parent_phone'), data_get($legacy, 'guardian_phone'), $guardianType === 'father' ? ($father['phone'] ?? data_get($legacy, 'father_phone')) : null, $guardianType === 'mother' ? ($mother['phone'] ?? data_get($legacy, 'mother_phone')) : null),
+            'guardian_email' => $pick($applicant->guardian_email, data_get($legacy, 'parent_email'), data_get($legacy, 'guardian_email')),
+            'guardian_education' => $pick($guardian['education'] ?? null, $guardian['job'] ?? null, data_get($legacy, 'guardian.education'), data_get($legacy, 'guardian_education')),
+            'guardian_occupation' => $pick($guardian['occupation'] ?? null, $guardian['job'] ?? null, data_get($legacy, 'guardian.occupation'), data_get($legacy, 'guardian.job'), data_get($legacy, 'guardian_job')),
+            'guardian_income' => $pick($guardian['income'] ?? null, data_get($legacy, 'guardian.income'), data_get($legacy, 'guardian_income')),
+            'guardian_birth_place' => $pick($guardian['birth_place'] ?? null, data_get($legacy, 'guardian_birth_place')),
+            'guardian_birth_date' => $date($guardian['birth_date'] ?? data_get($legacy, 'guardian_birth_date')),
+            'special_needs' => $pick($additional['special_needs'] ?? null, data_get($legacy, 'special_needs_other'), data_get($legacy, 'special_needs')),
+            'health_note' => $pick($additional['health_note'] ?? null, data_get($legacy, 'health_note'), data_get($legacy, 'health_notes')),
+            'allergies' => $pick($additional['allergies'] ?? null, data_get($legacy, 'allergies')),
+            'support_needs' => $pick(data_get($legacy, 'support_needs')),
+        ];
+    }
+
     private function render(PmbmApplicant $applicant, string $type)
     {
         abort_unless($applicant->submitted_at && $applicant->registration_number, 404);
@@ -87,6 +190,11 @@ class DocumentController extends Controller
             default => 'Surat-Diterima-',
         }.$applicant->registration_number.'.pdf';
         activity('pmbm')->performedOn($applicant)->withProperties(['type' => $type])->log('Dokumen PMBM diunduh.');
-        return Pdf::loadView($view, compact('applicant', 'school', 'code'))->setPaper('a4')->download($filename);
+        $viewData = compact('applicant', 'school', 'code');
+        if ($type === 'application') {
+            $viewData['formData'] = $this->applicationFormData($applicant);
+        }
+
+        return Pdf::loadView($view, $viewData)->setPaper('a4')->download($filename);
     }
 }
