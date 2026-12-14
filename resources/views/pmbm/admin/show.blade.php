@@ -80,7 +80,7 @@
             @if($document?->verified_at)
                 <p class="mt-1 text-sm text-slate-600">Diperiksa pada {{ $document->verified_at->format('d-m-Y H:i') }}</p>
             @endif
-            @if($document && $applicant->status->value === 'waiting_document_verification')
+            @if($document && in_array($applicant->status->value, ['submitted', 'waiting_document_verification'], true))
                 @can('pmbm.document.verify')
                     <form method="post" action="{{ route('pmbm.admin.document.verify', [$applicant, $document]) }}" class="mt-3 flex flex-wrap gap-2">
                         @csrf
