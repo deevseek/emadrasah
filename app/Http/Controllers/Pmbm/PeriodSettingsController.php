@@ -38,7 +38,6 @@ class PeriodSettingsController extends Controller
     {
         $request->merge([
             'minimum_initial_payment_percent' => str_replace(',', '.', (string) $request->input('minimum_initial_payment_percent')),
-            'initial_payment_percent' => str_replace(',', '.', (string) $request->input('initial_payment_percent')),
         ]);
         $data = $request->validate([
             'number_prefix' => ['required', 'regex:/^[A-Z0-9-]+$/', 'max:30'],
@@ -46,7 +45,6 @@ class PeriodSettingsController extends Controller
             'opens_at' => ['nullable', 'date'],
             'closes_at' => ['nullable', 'date', 'after_or_equal:opens_at'],
             'minimum_initial_payment_percent' => ['required', 'numeric', 'between:1,100', 'regex:/^\d+(?:\.\d{1,2})?$/'],
-            'initial_payment_percent' => ['nullable', 'numeric', 'between:1,100', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'requirements' => ['nullable', 'string', 'max:5000'],
             'contact' => ['nullable', 'string', 'max:2000'],
             'payment_instructions' => ['nullable', 'string', 'max:3000'],
