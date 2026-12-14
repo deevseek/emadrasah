@@ -1,7 +1,7 @@
 <x-layouts.app title="Detail Pendaftar PMBM">
 <div class="space-y-6">
 <a href="{{ route('pmbm.admin.index') }}" class="text-emerald-900">← Pendaftar PMBM</a>
-<div><h1 class="text-2xl font-bold">{{ $applicant->full_name }}</h1><p>{{ $applicant->registration_number }} · {{ ucfirst($applicant->registration_source) }} · {{ $applicant->period->academicYear->name }} · {{ str_replace('_',' ',strtoupper($applicant->status->value)) }}</p></div>
+<div><h1 class="text-2xl font-bold">{{ $applicant->full_name }}</h1><p>{{ $applicant->registration_number }} · {{ ucfirst($applicant->registration_source) }} · {{ $applicant->period?->academicYear?->name ?? 'Tahun ajaran tidak tersedia' }} · {{ str_replace('_',' ',strtoupper($applicant->status->value)) }}</p></div>
 
 @if($errors->any())<div class="rounded-lg bg-red-50 p-4 text-red-800">{{ $errors->first() }}</div>
 @endif
@@ -77,7 +77,7 @@
  
 @elseif($applicant->status===\App\Enums\PmbmStatus::WaitingInterview)
 @can('pmbm.interview.manage')<form method="post" action="{{ route('pmbm.admin.interview.complete',$applicant) }}" class="mt-3 space-y-3">@csrf
-@foreach($applicant->period->interviewQuestions->where('is_active',true) as $question)<label class="block">{{ $question->question }}<textarea class="input" name="answers[{{ $question->id }}]"></textarea></label>
+@foreach(($applicant->period?->interviewQuestions ?? collect())->where('is_active',true) as $question)<label class="block">{{ $question->question }}<textarea class="input" name="answers[{{ $question->id }}]"></textarea></label>
 @endforeach
 <label class="block">Catatan<textarea class="input" name="note"></textarea></label><label class="block">Rekomendasi<textarea class="input" name="recommendation"></textarea></label><button class="btn btn-primary" onclick="return confirm('Selesaikan wawancara?')">Selesaikan Wawancara</button></form>
 @endcan
