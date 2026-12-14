@@ -187,7 +187,18 @@ class PeriodSettingsController extends Controller
         $data = $request->validate(['items' => ['required', 'array'], 'items.*.is_required' => ['nullable', 'boolean'], 'items.*.is_active' => ['nullable', 'boolean']]);
         $period = PmbmPeriod::query()->latest()->firstOrFail();
         foreach ($data['items'] as $id => $item) {
-            $period->documentRequirements()->whereKey($id)->update(['is_required' => (bool) ($item['is_required'] ?? false), 'is_active' => (bool) ($item['is_active'] ?? false)]);
+            $requirement = $period->documentRequirements()->whereKey($id)->first();
+            if (! $requirement) {
+                continue;
+            }
+
+            $normalizedLabel = mb_strtolower(trim($requirement->label));
+            $period->documentRequirements()
+                ->whereRaw('LOWER(TRIM(label)) = ?', [$normalizedLabel])
+                ->update([
+                    'is_required' => (bool) ($item['is_required'] ?? false),
+                    'is_active' => (bool) ($item['is_active'] ?? false),
+                ]);
         }
         activity('pmbm')->causedBy($request->user())->performedOn($period)->log('Persyaratan dokumen PMBM diperbarui.');
         return back()->with('success', 'Persyaratan dokumen disimpan.');
