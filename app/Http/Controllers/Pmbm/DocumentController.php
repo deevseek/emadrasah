@@ -96,7 +96,7 @@ class DocumentController extends Controller
         $motherName = $pick($mother['name'] ?? null, data_get($legacy, 'mother_name'), data_get($legacy, 'mother.name'));
         $guardianType = data_get($legacy, 'guardian_type', $guardian['same_as'] ?? null);
         $sameParent = $guardianType === 'father' ? $father : ($guardianType === 'mother' ? $mother : []);
-        $sameParentLegacyKey = $guardianType === 'father' ? 'father' : 'mother';
+        $sameParentLegacyKey = in_array($guardianType, ['father', 'mother'], true) ? $guardianType : '__none__';
         $guardianName = $pick(
             $applicant->guardian_name,
             data_get($legacy, 'guardian_name'),
@@ -111,7 +111,7 @@ class DocumentController extends Controller
         $nationality = strtoupper((string) $pick(
             $identity['nationality'] ?? null,
             data_get($legacy, 'nationality'),
-            data_get($legacy, 'citizenship'),
+            $applicant->citizenship, data_get($legacy, 'citizenship'),
         ));
 
         return [
@@ -124,9 +124,9 @@ class DocumentController extends Controller
             'birth_date' => $date($applicant->birth_date ?? data_get($legacy, 'birth_date')),
             'religion' => $pick($applicant->religion, data_get($legacy, 'religion')),
             'nationality' => $nationality === 'WNI' || $nationality === 'WNA' ? $nationality : 'WNI',
-            'child_order' => $pick($identity['child_order'] ?? null, data_get($legacy, 'child_order')),
-            'sibling_count' => $pick($identity['sibling_count'] ?? null, data_get($legacy, 'sibling_count')),
-            'aspiration' => $pick(data_get($legacy, 'aspiration')),
+            'child_order' => $pick($identity['child_order'] ?? null, $applicant->child_order, data_get($legacy, 'child_order')),
+            'sibling_count' => $pick($identity['sibling_count'] ?? null, $applicant->sibling_count, data_get($legacy, 'sibling_count')),
+            'aspiration' => $pick($applicant->aspiration, data_get($legacy, 'aspiration')),
             'previous_school' => $pick($applicant->previous_school, data_get($legacy, 'previous_school'), data_get($legacy, 'origin_school'), data_get($legacy, 'origin_tk_ra')),
             'origin_tk_ra' => $pick(data_get($legacy, 'origin_tk_ra')),
             'previous_school_address' => $pick($identity['previous_school_address'] ?? null, data_get($legacy, 'previous_school_address'), data_get($legacy, 'origin_school_address')),
@@ -173,9 +173,9 @@ class DocumentController extends Controller
             'guardian_citizenship' => $pick($guardian['citizenship'] ?? null, data_get($legacy, 'guardian.citizenship'), data_get($legacy, 'guardian_citizenship'), $sameParent['citizenship'] ?? null, data_get($legacy, $sameParentLegacyKey.'.citizenship'), data_get($legacy, $sameParentLegacyKey.'_citizenship')),
             'guardian_address' => $pick($guardian['address'] ?? null, data_get($legacy, 'guardian.address'), data_get($legacy, 'guardian_address'), $sameParent['address'] ?? null, data_get($legacy, $sameParentLegacyKey.'.address'), data_get($legacy, $sameParentLegacyKey.'_address')),
             'guardian_domicile' => $pick($guardian['domicile'] ?? null, data_get($legacy, 'guardian.domicile'), data_get($legacy, 'guardian_domicile'), $sameParent['domicile'] ?? null, data_get($legacy, $sameParentLegacyKey.'.domicile'), data_get($legacy, $sameParentLegacyKey.'_domicile')),
-            'guardian_phone' => $pick($applicant->guardian_phone, data_get($legacy, 'parent_phone'), data_get($legacy, 'guardian_phone'), $guardianType === 'father' ? ($father['phone'] ?? data_get($legacy, 'father_phone')) : null, $guardianType === 'mother' ? ($mother['phone'] ?? data_get($legacy, 'mother_phone')) : null),
-            'guardian_email' => $pick($applicant->guardian_email, data_get($legacy, 'parent_email'), data_get($legacy, 'guardian_email')),
-            'guardian_education' => $pick($guardian['education'] ?? null, $guardian['job'] ?? null, data_get($legacy, 'guardian.education'), data_get($legacy, 'guardian_education'), $sameParent['education'] ?? null, data_get($legacy, $sameParentLegacyKey.'.education'), data_get($legacy, $sameParentLegacyKey.'_education')),
+            'guardian_phone' => $pick($applicant->guardian_phone, $applicant->parent_phone, data_get($legacy, 'parent_phone'), data_get($legacy, 'guardian_phone'), $guardianType === 'father' ? ($father['phone'] ?? data_get($legacy, 'father_phone')) : null, $guardianType === 'mother' ? ($mother['phone'] ?? data_get($legacy, 'mother_phone')) : null),
+            'guardian_email' => $pick($applicant->guardian_email, $applicant->parent_email, data_get($legacy, 'parent_email'), data_get($legacy, 'guardian_email')),
+            'guardian_education' => $pick($guardian['education'] ?? null, data_get($legacy, 'guardian.education'), data_get($legacy, 'guardian_education'), $sameParent['education'] ?? null, data_get($legacy, $sameParentLegacyKey.'.education'), data_get($legacy, $sameParentLegacyKey.'_education')),
             'guardian_occupation' => $pick($guardian['occupation'] ?? null, $guardian['job'] ?? null, data_get($legacy, 'guardian.occupation'), data_get($legacy, 'guardian.job'), data_get($legacy, 'guardian_job'), $sameParent['occupation'] ?? null, $sameParent['job'] ?? null, data_get($legacy, $sameParentLegacyKey.'.job'), data_get($legacy, $sameParentLegacyKey.'_job')),
             'guardian_income' => $pick($guardian['income'] ?? null, data_get($legacy, 'guardian.income'), data_get($legacy, 'guardian_income'), $sameParent['income'] ?? null, data_get($legacy, $sameParentLegacyKey.'.income'), data_get($legacy, $sameParentLegacyKey.'_income')),
             'guardian_birth_place' => $pick($guardian['birth_place'] ?? null, data_get($legacy, 'guardian_birth_place'), $sameParent['birth_place'] ?? null, data_get($legacy, $sameParentLegacyKey.'.birth_place'), data_get($legacy, $sameParentLegacyKey.'_birth_place')),
