@@ -13,6 +13,7 @@ enum PmbmStatus: string
     case PaymentVerification = 'payment_verification';
     case PaymentConfirmed = 'payment_confirmed';
     case InitialPaymentVerified = 'initial_payment_verified';
+    case Legacy = '__legacy__';
     case WaitingFitting = 'waiting_fitting';
     case FittingCompleted = 'fitting_completed';
     case WaitingDocumentVerification = 'waiting_document_verification';
@@ -29,7 +30,7 @@ enum PmbmStatus: string
         return match ($this) {
             self::Draft => 'Draft', self::FormSubmitted, self::Submitted => 'Formulir Dikirim',
             self::WaitingPayment => 'Menunggu Pembayaran', self::PaymentVerification => 'Verifikasi Pembayaran',
-            self::PaymentConfirmed, self::InitialPaymentVerified => 'Pembayaran Terkonfirmasi', self::WaitingFitting => 'Menunggu Fitting',
+            self::PaymentConfirmed, self::InitialPaymentVerified => 'Pembayaran Terkonfirmasi', self::Legacy => 'Status lama', self::WaitingFitting => 'Menunggu Fitting',
             self::FittingCompleted => 'Fitting Selesai', self::WaitingDocumentVerification => 'Verifikasi Dokumen',
             self::DocumentVerified => 'Dokumen Terverifikasi', self::WaitingInterview => 'Menunggu Wawancara',
             self::InterviewCompleted => 'Wawancara Selesai', self::WaitingDecision => 'Menunggu Keputusan',
@@ -45,6 +46,7 @@ enum PmbmStatus: string
             self::WaitingPayment => [self::PaymentVerification],
             self::PaymentVerification => [self::PaymentConfirmed, self::WaitingPayment],
             self::PaymentConfirmed, self::InitialPaymentVerified => [self::WaitingFitting],
+            self::Legacy => [],
             self::WaitingFitting => [self::FittingCompleted],
             self::FittingCompleted => [self::WaitingDocumentVerification],
             self::WaitingDocumentVerification => [self::DocumentVerified],
