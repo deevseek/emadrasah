@@ -90,19 +90,38 @@ class PeriodSettingsController extends Controller
 
     public function update(Request $request)
     {
+        $request->merge([
+            'minimum_initial_payment_percent' => str_replace(',', '.', trim((string) $request->input('minimum_initial_payment_percent'))),
+        ]);
+
         $data = $request->validate([
             'number_prefix' => ['required', 'regex:/^[A-Z0-9-]+$/', 'max:30'],
             'quota' => ['nullable', 'integer', 'min:1'],
             'opens_at' => ['nullable', 'date'],
             'closes_at' => ['nullable', 'date', 'after_or_equal:opens_at'],
-            'minimum_initial_payment_percent' => ['required', 'integer', 'between:1,100'],
+            'minimum_initial_payment_percent' => ['required', 'numeric', 'between:1,100', 'regex:/^\\d+(?:\\.\\d{1,2})?$/'],
             'requirements' => ['nullable', 'string', 'max:5000'],
             'contact' => ['nullable', 'string', 'max:2000'],
             'payment_instructions' => ['nullable', 'string', 'max:3000'],
             'is_open' => ['sometimes', 'boolean'],
         ]);
+
         $period = PmbmPeriod::query()->latest()->firstOrFail();
-        $period->update([...$data, 'is_open' => $request->boolean('is_open')]);
+        DB::transaction(function () use ($period, $data, $request): void {
+            $period->update([...$data, 'is_open' => $request->boolean('is_open')]);
+
+            if (Schema::hasTable('pmbm_settings')
+                && Schema::hasColumn('pmbm_settings', 'minimum_initial_payment_percent')
+                && Schema::hasColumn('pmbm_settings', 'academic_year_id')) {
+                DB::table('pmbm_settings')
+                    ->where('academic_year_id', $period->academic_year_id)
+                    ->update([
+                        'minimum_initial_payment_percent' => $data['minimum_initial_payment_percent'],
+                        'updated_at' => now(),
+                    ]);
+            }
+        });
+
         activity('pmbm')->causedBy($request->user())->performedOn($period)->log('Pengaturan periode PMBM diperbarui.');
         return back()->with('success', 'Pengaturan PMBM disimpan.');
     }
