@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Pmbm;
 use App\Http\Controllers\Controller;
 use App\Models\PmbmPeriod;
 use App\Models\AcademicYear;
-use Database\Seeders\PmbmSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -83,7 +82,6 @@ class PeriodSettingsController extends Controller
     {
         $data = $request->validate(['academic_year_id' => ['required', 'exists:academic_years,id', 'unique:pmbm_periods,academic_year_id'], 'number_prefix' => ['required', 'regex:/^[A-Z0-9-]+$/', 'max:30']]);
         $period = PmbmPeriod::query()->create([...$data, 'is_open' => false]);
-        app(PmbmSeeder::class)->seedDefaults($period);
         activity('pmbm')->causedBy($request->user())->performedOn($period)->log('Periode PMBM dibuat.');
         return redirect()->route('pmbm.admin.settings.edit');
     }
