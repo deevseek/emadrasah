@@ -55,7 +55,7 @@ return new class extends Migration {
             $table->string('status_token_hash', 64);
             $table->json('draft_data')->nullable();
             $table->unsignedBigInteger('total_fee')->default(0);
-            $table->unsignedTinyInteger('initial_payment_percent')->default(50);
+            $table->decimal('initial_payment_percent', 5, 2)->default(50);
             $table->unsignedBigInteger('initial_payment_amount')->default(0);
             $table->unsignedBigInteger('paid_amount')->default(0);
             $table->unsignedBigInteger('remaining_amount')->default(0);
