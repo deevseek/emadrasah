@@ -9,6 +9,8 @@ use App\Models\PmbmPeriod;
 use App\Models\AcademicYear;
 use Database\Seeders\PmbmSeeder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PeriodSettingsController extends Controller
 {
@@ -16,7 +18,59 @@ class PeriodSettingsController extends Controller
     {
         $period = PmbmPeriod::query()->with('academicYear', 'feeItems', 'documentRequirements', 'interviewQuestions')->latest()->first();
         if (! $period) return redirect()->route('pmbm.admin.settings.create');
-        return view('pmbm.admin.settings', compact('period'));
+        $feeComponents = collect();
+        if (Schema::hasTable('pmbm_settings')
+            && Schema::hasColumn('pmbm_settings', 'fee_items')
+            && Schema::hasColumn('pmbm_settings', 'academic_year_id')) {
+            $legacySettings = DB::table('pmbm_settings')
+                ->where('academic_year_id', $period->academic_year_id)
+                ->first();
+            $legacyItems = $legacySettings?->fee_items
+                ? json_decode((string) $legacySettings->fee_items, true)
+                : null;
+
+            if (is_array($legacyItems)) {
+                $feeComponents = collect($legacyItems)
+                    ->filter(fn ($item) => is_array($item))
+                    ->map(fn ($item) => [
+                        'name' => (string) ($item['name'] ?? $item['label'] ?? ''),
+                        'male' => $item['male'] ?? $item['amount'] ?? '',
+                        'female' => $item['female'] ?? $item['amount'] ?? '',
+                    ])
+                    ->values();
+            }
+        }
+
+        if ($feeComponents->isEmpty()) {
+            $grouped = [];
+            foreach ($period->feeItems as $feeItem) {
+                $label = preg_replace('/\\s+\\((Putra|Putri)\\)$/u', '', $feeItem->label);
+                $label = $label ?: $feeItem->label;
+                $grouped[$label] ??= ['name' => $label, 'male' => 0, 'female' => 0];
+
+                if ($feeItem->applies_to === 'all') {
+                    $grouped[$label]['male'] = (int) $feeItem->amount;
+                    $grouped[$label]['female'] = (int) $feeItem->amount;
+                } elseif ($feeItem->applies_to === 'male') {
+                    $grouped[$label]['male'] = (int) $feeItem->amount;
+                } elseif ($feeItem->applies_to === 'female') {
+                    $grouped[$label]['female'] = (int) $feeItem->amount;
+                }
+            }
+            $feeComponents = collect(array_values($grouped));
+        }
+
+        if (old('fee_items') !== null) {
+            $feeComponents = collect(old('fee_items'))
+                ->filter(fn ($item) => is_array($item))
+                ->values();
+        }
+
+        if ($feeComponents->isEmpty()) {
+            $feeComponents = collect([['name' => '', 'male' => '', 'female' => '']]);
+        }
+
+        return view('pmbm.admin.settings', compact('period', 'feeComponents'));
     }
 
     public function create()
@@ -55,13 +109,58 @@ class PeriodSettingsController extends Controller
 
     public function saveFees(Request $request)
     {
-        $data = $request->validate(['items' => ['required', 'array'], 'items.*.amount' => ['required', 'integer', 'min:0'], 'items.*.is_active' => ['nullable', 'boolean']]);
+        $data = $request->validate([
+            'fee_items' => ['required', 'array', 'min:1'],
+            'fee_items.*.name' => ['required', 'string', 'max:100'],
+            'fee_items.*.male' => ['required', 'integer', 'min:0'],
+            'fee_items.*.female' => ['required', 'integer', 'min:0'],
+        ]);
+
         $period = PmbmPeriod::query()->latest()->firstOrFail();
-        foreach ($data['items'] as $id => $item) {
-            $period->feeItems()->whereKey($id)->update(['amount' => $item['amount'], 'is_active' => (bool) ($item['is_active'] ?? false)]);
-        }
-        activity('pmbm')->causedBy($request->user())->performedOn($period)->log('Biaya PMBM diperbarui.');
-        return back()->with('success', 'Biaya PMBM disimpan.');
+        $components = collect($data['fee_items'])
+            ->map(fn ($item) => [
+                'name' => trim($item['name']),
+                'male' => (int) $item['male'],
+                'female' => (int) $item['female'],
+            ])
+            ->values()
+            ->all();
+
+        DB::transaction(function () use ($period, $components): void {
+            if (Schema::hasTable('pmbm_settings')
+                && Schema::hasColumn('pmbm_settings', 'fee_items')
+                && Schema::hasColumn('pmbm_settings', 'academic_year_id')) {
+                DB::table('pmbm_settings')
+                    ->where('academic_year_id', $period->academic_year_id)
+                    ->update([
+                        'fee_items' => json_encode($components, JSON_UNESCAPED_UNICODE),
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            if (Schema::hasTable('pmbm_fee_items')) {
+                $period->feeItems()->update(['is_active' => false]);
+
+                foreach ($components as $component) {
+                    $feeRows = $component['male'] === $component['female']
+                        ? [['amount' => $component['male'], 'applies_to' => 'all']]
+                        : [
+                            ['amount' => $component['male'], 'applies_to' => 'male'],
+                            ['amount' => $component['female'], 'applies_to' => 'female'],
+                        ];
+
+                    foreach ($feeRows as $feeRow) {
+                        $period->feeItems()->updateOrCreate(
+                            ['label' => $component['name'], 'applies_to' => $feeRow['applies_to']],
+                            ['amount' => $feeRow['amount'], 'is_active' => true],
+                        );
+                    }
+                }
+            }
+        });
+
+        activity('pmbm')->causedBy(request()->user())->performedOn($period)->log('Komponen biaya PMBM diperbarui.');
+        return back()->with('success', 'Komponen biaya disimpan.');
     }
 
     public function saveRequirements(Request $request)
