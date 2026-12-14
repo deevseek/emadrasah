@@ -18,6 +18,46 @@ class PeriodSettingsController extends Controller
     {
         $period = PmbmPeriod::query()->with('academicYear', 'feeItems', 'documentRequirements', 'interviewQuestions')->latest()->first();
         if (! $period) return redirect()->route('pmbm.admin.settings.create');
+
+        // Pengaturan lama di pmbm_settings tetap menjadi sumber utama untuk formulir ini.
+        $settings = clone $period;
+        if (Schema::hasTable('pmbm_settings') && Schema::hasColumn('pmbm_settings', 'academic_year_id')) {
+            $legacySettings = DB::table('pmbm_settings')
+                ->where('academic_year_id', $period->academic_year_id)
+                ->first();
+
+            if ($legacySettings) {
+                $settings->setAttribute('number_prefix', $legacySettings->registration_prefix ?? $period->number_prefix);
+                $settings->setAttribute('quota', $legacySettings->quota_total ?? $period->quota);
+                $settings->setAttribute('opens_at', $legacySettings->registration_open_at ?? $period->opens_at);
+                $settings->setAttribute('closes_at', $legacySettings->registration_close_at ?? $period->closes_at);
+                $settings->setAttribute(
+                    'requirements',
+                    $legacySettings->admission_requirements
+                        ?? $legacySettings->registration_instructions
+                        ?? $period->requirements,
+                );
+                $settings->setAttribute('payment_instructions', $legacySettings->payment_instructions ?? $period->payment_instructions);
+                $settings->setAttribute(
+                    'minimum_initial_payment_percent',
+                    $legacySettings->minimum_initial_payment_percent ?? $period->minimum_initial_payment_percent,
+                );
+
+                $contact = implode("\n", array_filter([
+                    ! empty($legacySettings->panitia_phone) ? 'Telepon: '.$legacySettings->panitia_phone : null,
+                    ! empty($legacySettings->panitia_email) ? 'Email: '.$legacySettings->panitia_email : null,
+                    ! empty($legacySettings->location) ? 'Lokasi: '.$legacySettings->location : null,
+                ]));
+                $settings->setAttribute('contact', $contact !== '' ? $contact : $period->contact);
+                $settings->setAttribute(
+                    'is_open',
+                    (bool) ($legacySettings->enabled ?? true)
+                        && ((bool) ($legacySettings->online_registration_enabled ?? true)
+                            || (bool) ($legacySettings->offline_registration_enabled ?? true)),
+                );
+            }
+        }
+
         $feeComponents = collect();
         if (Schema::hasTable('pmbm_settings')
             && Schema::hasColumn('pmbm_settings', 'fee_items')
@@ -70,7 +110,7 @@ class PeriodSettingsController extends Controller
             $feeComponents = collect([['name' => '', 'male' => '', 'female' => '']]);
         }
 
-        return view('pmbm.admin.settings', compact('period', 'feeComponents'));
+        return view('pmbm.admin.settings', compact('period', 'settings', 'feeComponents'));
     }
 
     public function create()
@@ -111,14 +151,52 @@ class PeriodSettingsController extends Controller
             $period->update([...$data, 'is_open' => $request->boolean('is_open')]);
 
             if (Schema::hasTable('pmbm_settings')
-                && Schema::hasColumn('pmbm_settings', 'minimum_initial_payment_percent')
                 && Schema::hasColumn('pmbm_settings', 'academic_year_id')) {
-                DB::table('pmbm_settings')
-                    ->where('academic_year_id', $period->academic_year_id)
-                    ->update([
-                        'minimum_initial_payment_percent' => $data['minimum_initial_payment_percent'],
-                        'updated_at' => now(),
-                    ]);
+                $legacyAttributes = [];
+                foreach ([
+                    'registration_prefix' => 'number_prefix',
+                    'quota_total' => 'quota',
+                    'registration_open_at' => 'opens_at',
+                    'registration_close_at' => 'closes_at',
+                    'minimum_initial_payment_percent' => 'minimum_initial_payment_percent',
+                    'payment_instructions' => 'payment_instructions',
+                ] as $legacyColumn => $periodColumn) {
+                    if (Schema::hasColumn('pmbm_settings', $legacyColumn)) {
+                        $legacyAttributes[$legacyColumn] = $data[$periodColumn];
+                    }
+                }
+
+                if (Schema::hasColumn('pmbm_settings', 'enabled')) {
+                    $legacyAttributes['enabled'] = $request->boolean('is_open');
+                }
+                if (Schema::hasColumn('pmbm_settings', 'admission_requirements')) {
+                    $legacyAttributes['admission_requirements'] = $data['requirements'];
+                } elseif (Schema::hasColumn('pmbm_settings', 'registration_instructions')) {
+                    $legacyAttributes['registration_instructions'] = $data['requirements'];
+                }
+
+                if (Schema::hasColumn('pmbm_settings', 'contact')) {
+                    $legacyAttributes['contact'] = $data['contact'];
+                } else {
+                    preg_match_all('/^(Telepon|Email|Lokasi):\\s*(.*)$/im', (string) ($data['contact'] ?? ''), $matches, PREG_SET_ORDER);
+                    $contactColumns = ['Telepon' => 'panitia_phone', 'Email' => 'panitia_email', 'Lokasi' => 'location'];
+                    foreach ($matches as $match) {
+                        $legacyColumn = $contactColumns[$match[1]] ?? null;
+                        if ($legacyColumn && Schema::hasColumn('pmbm_settings', $legacyColumn)) {
+                            $legacyAttributes[$legacyColumn] = trim($match[2]);
+                        }
+                    }
+                }
+
+                if (Schema::hasColumn('pmbm_settings', 'updated_at')) {
+                    $legacyAttributes['updated_at'] = now();
+                }
+
+                if ($legacyAttributes !== []) {
+                    DB::table('pmbm_settings')
+                        ->where('academic_year_id', $period->academic_year_id)
+                        ->update($legacyAttributes);
+                }
             }
         });
 
