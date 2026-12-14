@@ -42,6 +42,7 @@ return [
     ['label' => 'PMBM', 'items' => [
         ['label' => 'Dashboard PMBM', 'route' => 'pmbm.admin.dashboard', 'active' => 'pmbm.admin.dashboard', 'permission' => 'pmbm.dashboard.view', 'icon' => 'dashboard'],
         ['label' => 'Pendaftar PMBM', 'route' => 'pmbm.admin.index', 'active' => 'pmbm.admin.*', 'permission' => 'pmbm.applicant.view', 'icon' => 'students'],
+        ['label' => 'Pembayaran PMBM', 'route' => 'pmbm.admin.payments.index', 'active' => 'pmbm.admin.payments.*', 'permission' => 'pmbm.payment.view', 'icon' => 'document'],
         ['label' => 'Laporan PMBM', 'route' => 'pmbm.admin.report.index', 'active' => 'pmbm.admin.report.*', 'permission' => 'pmbm.report.view', 'icon' => 'document'],
         ['label' => 'Pengaturan PMBM', 'route' => 'pmbm.admin.settings.edit', 'active' => 'pmbm.admin.settings.*', 'permission' => 'pmbm.settings.view', 'icon' => 'filter'],
     ]],
@@ -73,7 +74,7 @@ return [
         ['label'=>'Dashboard SPMB','route'=>'pmbm.admin.dashboard','active'=>'pmbm.admin.dashboard','permission'=>'pmbm.dashboard.view','icon'=>'dashboard'],
         ['label'=>'Pendaftar','route'=>'pmbm.admin.index','active'=>'pmbm.admin.index|pmbm.admin.show','permission'=>'pmbm.applicant.view','icon'=>'students'],
         ['label'=>'Pendaftaran Offline','route'=>'pmbm.admin.create','active'=>'pmbm.admin.create','permission'=>'pmbm.applicant.create','icon'=>'document'],
-        ['label'=>'Pembayaran','route'=>'pmbm.admin.index','active'=>'pmbm.admin.index|pmbm.admin.show','permission'=>'pmbm.applicant.view','icon'=>'document'],
+        ['label'=>'Pembayaran','route'=>'pmbm.admin.payments.index','active'=>'pmbm.admin.payments.*','permission'=>'pmbm.payment.view','icon'=>'document'],
         ['label'=>'Laporan','route'=>'pmbm.admin.report.index','active'=>'pmbm.admin.report.*','permission'=>'pmbm.report.view','icon'=>'filter'],
         ['label'=>'Pengaturan Penerimaan','route'=>'pmbm.admin.settings.edit','active'=>'pmbm.admin.settings.*','permission'=>'pmbm.settings.view','icon'=>'settings'],
     ]],
