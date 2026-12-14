@@ -296,8 +296,7 @@ return new class extends Migration {
     private function copyLegacyFees(object $setting, int $periodId): void
     {
         if (! Schema::hasTable('pmbm_fee_items')
-            || ! Schema::hasColumn('pmbm_fee_items', 'pmbm_period_id')
-            || DB::table('pmbm_fee_items')->where('pmbm_period_id', $periodId)->exists()) {
+            || ! Schema::hasColumn('pmbm_fee_items', 'pmbm_period_id')) {
             return;
         }
 
@@ -336,6 +335,14 @@ return new class extends Migration {
             }
 
             foreach ($rows as [$feeLabel, $amount, $appliesTo]) {
+                if (DB::table('pmbm_fee_items')
+                    ->where('pmbm_period_id', $periodId)
+                    ->where('label', $feeLabel)
+                    ->where('applies_to', $appliesTo)
+                    ->exists()) {
+                    continue;
+                }
+
                 $attributes = [
                     'pmbm_period_id' => $periodId,
                     'label' => $feeLabel,
