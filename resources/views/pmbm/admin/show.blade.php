@@ -51,19 +51,53 @@
 </x-ui.card>
 @endcan
 
-@can('pmbm.document.view')<x-ui.card><h2 class="mb-3 font-bold">Verifikasi Dokumen</h2>
-@foreach($applicant->documents as $document)<div class="border-t py-3"><p>{{ $document->requirement->label }} · {{ $document->status }}</p><a class="text-emerald-900" href="{{ route('pmbm.admin.document.download',[$applicant,$document]) }}">Unduh berkas</a>
-@if($document->verification_note)<p class="text-sm">{{ $document->verification_note }}</p>
-@endif
- 
-@if($applicant->status===\App\Enums\PmbmStatus::WaitingDocumentVerification)
-@can('pmbm.document.verify')<form method="post" action="{{ route('pmbm.admin.document.verify',[$applicant,$document]) }}" class="mt-2 flex flex-wrap gap-2">@csrf<select class="input" name="status"><option value="valid">Valid</option><option value="needs_revision">Perlu Perbaikan</option><option value="rejected">Ditolak</option></select><input class="input" name="verification_note" placeholder="Catatan"><button class="btn btn-primary">Simpan</button></form>
-@endcan
-
-@endif
-</div>
-
-@endforeach
+@can('pmbm.document.view')
+<x-ui.card>
+    <h2 class="mb-3 font-bold">Verifikasi Dokumen</h2>
+    @forelse($documentReviews as $review)
+        @php($requirement = $review['requirement'])
+        @php($document = $review['document'])
+        <div class="border-t py-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="font-semibold">{{ $requirement->label }} @if($requirement->is_required)<span class="text-red-700">(Wajib)</span>@endif</p>
+                    @if($document)
+                        <p class="text-sm text-slate-600">Status: {{ str_replace('_', ' ', ucfirst($document->status)) }} · {{ basename($document->path) }}</p>
+                    @else
+                        <p class="text-sm text-amber-700">Belum ada berkas yang diunggah.</p>
+                    @endif
+                </div>
+                @if($document)
+                    <div class="flex flex-wrap gap-3">
+                        <a class="text-emerald-900 underline" href="{{ route('pmbm.admin.document.preview', [$applicant, $document]) }}" target="_blank" rel="noopener">Lihat berkas</a>
+                        <a class="text-emerald-900 underline" href="{{ route('pmbm.admin.document.download', [$applicant, $document]) }}">Unduh berkas</a>
+                    </div>
+                @endif
+            </div>
+            @if($document?->verification_note)
+                <p class="mt-2 text-sm">Catatan verifikasi: {{ $document->verification_note }}</p>
+            @endif
+            @if($document?->verified_at)
+                <p class="mt-1 text-sm text-slate-600">Diperiksa pada {{ $document->verified_at->format('d-m-Y H:i') }}</p>
+            @endif
+            @if($document && $applicant->status->value === 'waiting_document_verification')
+                @can('pmbm.document.verify')
+                    <form method="post" action="{{ route('pmbm.admin.document.verify', [$applicant, $document]) }}" class="mt-3 flex flex-wrap gap-2">
+                        @csrf
+                        <select class="input" name="status" required>
+                            <option value="valid">Valid</option>
+                            <option value="needs_revision">Perlu Perbaikan</option>
+                            <option value="rejected">Ditolak</option>
+                        </select>
+                        <input class="input" name="verification_note" value="{{ $document->verification_note }}" placeholder="Catatan verifikasi">
+                        <button class="btn btn-primary">Simpan Verifikasi</button>
+                    </form>
+                @endcan
+            @endif
+        </div>
+    @empty
+        <p class="text-sm text-slate-600">Belum ada persyaratan atau dokumen pendaftar yang tercatat.</p>
+    @endforelse
 </x-ui.card>
 @endcan
 

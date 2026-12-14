@@ -48,6 +48,7 @@ Route::middleware(['auth', 'active', 'force-password-change'])->prefix('pmbm')->
     Route::post('/{applicant}/payments', [PaymentController::class, 'record'])->middleware('permission:pmbm.payment.record')->name('payment.record');
     Route::post('/{applicant}/payments/{payment}/verify', [PaymentController::class, 'verify'])->middleware('permission:pmbm.payment.verify')->name('payment.verify');
     Route::get('/{applicant}/payments/{payment}/proof', [PaymentController::class, 'proof'])->middleware('permission:pmbm.payment.view')->name('payment.proof');
+    Route::get('/{applicant}/documents/{document}/preview', [ApplicantFileController::class, 'preview'])->middleware('permission:pmbm.document.view')->name('document.preview');
     Route::get('/{applicant}/documents/{document}/download', [ApplicantFileController::class, 'download'])->middleware('permission:pmbm.document.view')->name('document.download');
     Route::post('/{applicant}/fitting/schedule', [ProcessController::class, 'scheduleFitting'])->middleware('permission:pmbm.fitting.manage')->name('fitting.schedule');
     Route::post('/{applicant}/fitting/complete', [ProcessController::class, 'completeFitting'])->middleware('permission:pmbm.fitting.manage')->name('fitting.complete');
