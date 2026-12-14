@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Pmbm;
+namespace App\Http\Controllers\Pmbm;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Http\\Requests\\Pmbm\\SubmitApplicantRequest;
-use App\\Models\\PmbmApplicant;
-use App\\Models\\PmbmPeriod;
-use App\\Services\\Pmbm\\RegistrationService;
-use Illuminate\\Http\\Request;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Pmbm\SubmitApplicantRequest;
+use App\Models\PmbmApplicant;
+use App\Models\PmbmPeriod;
+use App\Services\Pmbm\RegistrationService;
+use Illuminate\Http\Request;
 
 class AdminApplicantController extends Controller
 {
@@ -33,7 +33,7 @@ class AdminApplicantController extends Controller
     public function create()
     {
         $period = PmbmPeriod::query()->with('academicYear', 'documentRequirements')->where('is_open', true)->latest()->firstOrFail();
-        $draft = PmbmApplicant::query()->whereKey(request()->session()->get('pmbm_offline_draft'))->where('created_by', request()->user()->id)->where('status', \\App\\Enums\\PmbmStatus::Draft->value)->first();
+        $draft = PmbmApplicant::query()->whereKey(request()->session()->get('pmbm_offline_draft'))->where('created_by', request()->user()->id)->where('status', \App\Enums\PmbmStatus::Draft->value)->first();
         if ($draft) request()->session()->flashInput($draft->draft_data ?? []);
         return view('pmbm.public.form', compact('period'));
     }
