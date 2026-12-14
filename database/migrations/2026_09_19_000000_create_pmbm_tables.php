@@ -18,7 +18,7 @@ return new class extends Migration {
             $table->date('opens_at')->nullable();
             $table->date('closes_at')->nullable();
             $table->boolean('is_open')->default(false);
-            $table->unsignedTinyInteger('minimum_initial_payment_percent')->default(50);
+            $table->decimal('minimum_initial_payment_percent', 5, 2)->default(50);
             $table->boolean('require_head_approval')->default(true);
             $table->text('requirements')->nullable();
             $table->text('contact')->nullable();
