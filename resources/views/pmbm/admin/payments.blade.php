@@ -2,7 +2,7 @@
     <div class="index-stack">
         <x-ui.page-header title="Pembayaran SPMB" description="Register penerimaan dan verifikasi pembayaran Sistem Penerimaan Murid Baru.">
             @can('pmbm.applicant.view')
-                <a class="btn btn-primary" href="{{ route('pmbm.applicants.index') }}">Pilih pendaftar untuk mencatat pembayaran</a>
+                <a class="btn btn-primary" href="{{ route('pmbm.admin.index') }}">Pilih pendaftar untuk mencatat pembayaran</a>
             @endcan
         </x-ui.page-header>
 
@@ -46,7 +46,7 @@
                         </td>
                         <td><div class="flex flex-col items-start gap-2">
                             @if($payment->proof_path)<a class="font-semibold text-emerald-800 underline" href="{{ route('pmbm.payments.proof', [$payment->applicant, $payment]) }}">Unduh bukti</a>@else<span class="text-sm text-slate-500">Bukti belum dilampirkan</span>@endif
-                            @can('pmbm.applicant.view')<a class="font-semibold text-emerald-800 underline" href="{{ route('pmbm.applicants.show', $payment->applicant) }}#pembayaran">Detail pendaftar</a>@endcan
+                            @can('pmbm.applicant.view')<a class="font-semibold text-emerald-800 underline" href="{{ route('pmbm.admin.show', $payment->applicant) }}#pembayaran">Detail pendaftar</a>@endcan
                             @can('pmbm.payment.manage')
                                 @if($payment->status === \App\Enums\Pmbm\PaymentStatus::Pending)
                                     <details><summary class="cursor-pointer font-semibold text-emerald-800">Verifikasi pembayaran</summary>
