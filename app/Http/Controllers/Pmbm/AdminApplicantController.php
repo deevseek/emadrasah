@@ -51,16 +51,8 @@ class AdminApplicantController extends Controller
     {
         abort_unless($request->user()?->can('pmbm.applicant.view'), 403);
         $applicant->load('period.academicYear', 'period.interviewQuestions', 'period.documentRequirements', 'documents.requirement', 'histories', 'payments', 'fitting', 'interview', 'observation');
-        if ((int) $applicant->total_fee <= 0) {
-            $legacyTotal = $payments->configuredTotalFee($applicant);
-
-            if ($legacyTotal > 0) {
-                $percent = (float) ($applicant->initial_payment_percent ?: $applicant->period?->minimum_initial_payment_percent ?: 50);
-                $applicant->setAttribute('total_fee', $legacyTotal);
-                $applicant->setAttribute('initial_payment_percent', $percent);
-                $applicant->setAttribute('initial_payment_amount', (int) ceil($legacyTotal * $percent / 100));
-                $applicant->setAttribute('remaining_amount', max(0, $legacyTotal - (int) $applicant->paid_amount));
-            }
+        foreach ($payments->paymentSummary($applicant) as $attribute => $value) {
+            $applicant->setAttribute($attribute, $value);
         }
 
         // Collapse historical duplicate requirement rows by their displayed document name.

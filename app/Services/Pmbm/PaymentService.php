@@ -17,6 +17,56 @@ use Throwable;
 
 class PaymentService
 {
+    public function paymentSummary(PmbmApplicant $applicant): array
+    {
+        $applicant->loadMissing('period');
+        $totalFee = (int) ($applicant->getAttribute('total_fee') ?? 0);
+        if ($totalFee <= 0) {
+            $totalFee = $this->configuredTotalFee($applicant);
+        }
+
+        $storedPaid = $applicant->getAttribute('paid_amount');
+        $paidAmount = $storedPaid !== null
+            ? (int) $storedPaid
+            : (int) $applicant->payments()->where('status', 'verified')->sum('amount');
+        $percent = (float) (
+            $applicant->getAttribute('initial_payment_percent')
+            ?: $applicant->period?->minimum_initial_payment_percent
+            ?: 50
+        );
+        $storedInitialAmount = (int) ($applicant->getAttribute('initial_payment_amount') ?? 0);
+        $initialAmount = $storedInitialAmount > 0
+            ? $storedInitialAmount
+            : (int) ceil($totalFee * $percent / 100);
+
+        return [
+            'total_fee' => $totalFee,
+            'initial_payment_percent' => $percent,
+            'initial_payment_amount' => $initialAmount,
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => max(0, $totalFee - $paidAmount),
+        ];
+    }
+
+    private function persistPaymentSummary(PmbmApplicant $applicant, array $summary, ?string $paymentStatus = null): void
+    {
+        $attributes = [];
+
+        foreach ($summary as $column => $value) {
+            if (Schema::hasColumn('pmbm_applicants', $column)) {
+                $attributes[$column] = $value;
+            }
+        }
+
+        if ($paymentStatus !== null && Schema::hasColumn('pmbm_applicants', 'payment_status')) {
+            $attributes['payment_status'] = $paymentStatus;
+        }
+
+        if ($attributes !== []) {
+            $applicant->forceFill($attributes)->save();
+        }
+    }
+
     public function configuredTotalFee(PmbmApplicant $applicant): int
     {
         $applicant->loadMissing('period');
@@ -81,23 +131,12 @@ class PaymentService
                     throw ValidationException::withMessages(['payment' => 'Pembayaran tidak dapat dicatat pada tahap ini.']);
                 }
 
-                if ((int) $locked->total_fee <= 0) {
-                    $legacyTotal = $this->configuredTotalFee($locked);
+                $summary = $this->paymentSummary($locked);
+                $this->persistPaymentSummary($locked, $summary);
 
-                    if ($legacyTotal > 0) {
-                        $percent = (float) ($locked->initial_payment_percent ?: $locked->period?->minimum_initial_payment_percent ?: 50);
-                        $initialAmount = (int) ceil($legacyTotal * $percent / 100);
-                        $locked->update([
-                            'total_fee' => $legacyTotal,
-                            'initial_payment_percent' => $percent,
-                            'initial_payment_amount' => $initialAmount,
-                            'remaining_amount' => max(0, $legacyTotal - (int) $locked->paid_amount),
-                        ]);
-                        $locked->refresh();
-                    }
+                if ($amount > $summary['remaining_amount']) {
+                    throw ValidationException::withMessages(['amount' => 'Nominal melebihi sisa biaya.']);
                 }
-
-                if ($amount > $locked->remaining_amount) throw ValidationException::withMessages(['amount' => 'Nominal melebihi sisa biaya.']);
                 $payment = $locked->payments()->create(['amount' => $amount, 'method' => $method, 'proof_path' => $path, 'proof_mime' => $proof?->getMimeType(), 'status' => 'pending', 'paid_at' => now(), 'created_by' => $actor?->id]);
                 if ($locked->status === PmbmStatus::WaitingPayment) app(WorkflowService::class)->transition($locked, PmbmStatus::PaymentVerification, $actor);
                 $activity = activity('pmbm')->performedOn($locked)->withProperties(['payment_id' => $payment->id, 'amount' => $amount]);
@@ -120,11 +159,18 @@ class PaymentService
             $applicant = PmbmApplicant::query()->lockForUpdate()->findOrFail($payment->pmbm_applicant_id);
             $payment->update(['status' => $approved ? 'verified' : 'rejected', 'verified_by' => $actor->id, 'verified_at' => now(), 'note' => $note]);
             if ($approved) {
-                $paid = (int) $applicant->payments()->where('status', 'verified')->sum('amount');
-                if ($paid > $applicant->total_fee) throw ValidationException::withMessages(['payment' => 'Total pembayaran melebihi biaya PMBM.']);
-                $applicant->update(['paid_amount' => $paid, 'remaining_amount' => max(0, (int) $applicant->total_fee - $paid), 'payment_status' => $paid >= $applicant->total_fee ? 'paid' : ($paid >= $applicant->initial_payment_amount ? 'partial_requirement_met' : 'partial')]);
+                $summary = $this->paymentSummary($applicant);
+                $summary['paid_amount'] = (int) $applicant->payments()->where('status', 'verified')->sum('amount');
+                if ($summary['paid_amount'] > $summary['total_fee']) {
+                    throw ValidationException::withMessages(['payment' => 'Total pembayaran melebihi biaya PMBM.']);
+                }
+                $summary['remaining_amount'] = max(0, $summary['total_fee'] - $summary['paid_amount']);
+                $paymentStatus = $summary['paid_amount'] >= $summary['total_fee']
+                    ? 'paid'
+                    : ($summary['paid_amount'] >= $summary['initial_payment_amount'] ? 'partial_requirement_met' : 'partial');
+                $this->persistPaymentSummary($applicant, $summary, $paymentStatus);
                 if ($applicant->status === PmbmStatus::PaymentVerification) {
-                    app(WorkflowService::class)->transition($applicant, $paid >= $applicant->initial_payment_amount ? PmbmStatus::PaymentConfirmed : PmbmStatus::WaitingPayment, $actor);
+                    app(WorkflowService::class)->transition($applicant, $summary['paid_amount'] >= $summary['initial_payment_amount'] ? PmbmStatus::PaymentConfirmed : PmbmStatus::WaitingPayment, $actor);
                 }
             } elseif ($applicant->status === PmbmStatus::PaymentVerification && ! $applicant->payments()->where('status', 'pending')->exists()) {
                 app(WorkflowService::class)->transition($applicant, PmbmStatus::WaitingPayment, $actor);
