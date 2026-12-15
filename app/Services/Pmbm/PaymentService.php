@@ -9,6 +9,7 @@ use App\Enums\PmbmStatus;
 use App\Models\PmbmApplicant;
 use App\Models\PmbmPayment;
 use App\Models\User;
+use App\Services\Finance\PmbmFinanceSyncService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -242,6 +243,8 @@ class PaymentService
                 if ($applicant->status === PmbmStatus::PaymentVerification) {
                     app(WorkflowService::class)->transition($applicant, $summary['paid_amount'] >= $summary['initial_payment_amount'] ? PmbmStatus::PaymentConfirmed : PmbmStatus::WaitingPayment, $actor);
                 }
+
+                app(PmbmFinanceSyncService::class)->syncVerifiedPayment($payment->fresh(), $applicant->fresh(), $actor->id);
             } elseif ($applicant->status === PmbmStatus::PaymentVerification && ! $applicant->payments()->where('status', 'pending')->exists()) {
                 app(WorkflowService::class)->transition($applicant, PmbmStatus::WaitingPayment, $actor);
             }

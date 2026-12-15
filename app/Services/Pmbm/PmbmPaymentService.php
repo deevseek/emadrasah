@@ -7,6 +7,7 @@ namespace App\Services\Pmbm;
 use App\Enums\Pmbm\{ApplicantStatus, PaymentStage, PaymentStatus};
 use App\Models\Pmbm\{PmbmApplicant, PmbmPayment, PmbmSetting};
 use App\Models\User;
+use App\Services\Finance\PmbmFinanceSyncService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -67,7 +68,13 @@ class PmbmPaymentService
             $payment->update(['status' => $approved ? PaymentStatus::Verified : PaymentStatus::Rejected, 'verification_note' => $note, 'verified_by' => $actor->id, 'verified_at' => now()]);
             $applicant->refresh();
             $summary = $this->summary($applicant);
-            if ($payment->payment_stage === PaymentStage::Initial) { $this->readiness->reconcile($applicant, $actor); $this->workflow->advanceWorkflow($applicant, $actor); }
+            if ($payment->payment_stage === PaymentStage::Initial) {
+                $this->readiness->reconcile($applicant, $actor);
+                $this->workflow->advanceWorkflow($applicant, $actor);
+            }
+            if ($approved) {
+                app(PmbmFinanceSyncService::class)->syncVerifiedPayment($payment->fresh(), $applicant->fresh(), $actor->id);
+            }
             if ($approved && $payment->payment_stage === PaymentStage::Registration && in_array($applicant->status, [ApplicantStatus::Accepted, ApplicantStatus::RegistrationPaymentPending, ApplicantStatus::RegistrationPaymentPartial], true)) {
                 if ($applicant->status === ApplicantStatus::Accepted) $this->registration->transition($applicant, ApplicantStatus::RegistrationPaymentPending, $actor, 'Proses administrasi daftar ulang dimulai.');
                 if ($applicant->status === ApplicantStatus::RegistrationPaymentPending) $this->registration->transition($applicant, ApplicantStatus::RegistrationPaymentPartial, $actor, 'Pembayaran daftar ulang telah diverifikasi.');
