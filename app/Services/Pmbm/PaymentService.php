@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use App\Enums\Pmbm\PaymentStage;
 use Throwable;
 
 class PaymentService
@@ -137,7 +138,17 @@ class PaymentService
                 if ($amount > $summary['remaining_amount']) {
                     throw ValidationException::withMessages(['amount' => 'Nominal melebihi sisa biaya.']);
                 }
-                $payment = $locked->payments()->create(['amount' => $amount, 'method' => $method, 'proof_path' => $path, 'proof_mime' => $proof?->getMimeType(), 'status' => 'pending', 'paid_at' => now(), 'created_by' => $actor?->id]);
+                $payment = $locked->payments()->create([
+    'payment_stage' => PaymentStage::Initial->value,
+    'amount' => $amount,
+    'payment_method' => $method,
+    'method' => $method,
+    'proof_path' => $path,
+    'proof_mime' => $proof?->getMimeType(),
+    'status' => 'pending',
+    'paid_at' => now(),
+    'created_by' => $actor?->id,
+]);;
                 if ($locked->status === PmbmStatus::WaitingPayment) app(WorkflowService::class)->transition($locked, PmbmStatus::PaymentVerification, $actor);
                 $activity = activity('pmbm')->performedOn($locked)->withProperties(['payment_id' => $payment->id, 'amount' => $amount]);
                 if ($actor) $activity->causedBy($actor);
@@ -157,7 +168,12 @@ class PaymentService
             $payment = PmbmPayment::query()->lockForUpdate()->findOrFail($payment->id);
             if ($payment->status !== 'pending') throw ValidationException::withMessages(['payment' => 'Pembayaran sudah diperiksa.']);
             $applicant = PmbmApplicant::query()->lockForUpdate()->findOrFail($payment->pmbm_applicant_id);
-            $payment->update(['status' => $approved ? 'verified' : 'rejected', 'verified_by' => $actor->id, 'verified_at' => now(), 'note' => $note]);
+            $payment->update([
+    'status' => $approved ? 'verified' : 'rejected',
+    'verified_by' => $actor->id,
+    'verified_at' => now(),
+    'verification_note' => $note,
+]);
             if ($approved) {
                 $summary = $this->paymentSummary($applicant);
                 $summary['paid_amount'] = (int) $applicant->payments()->where('status', 'verified')->sum('amount');
