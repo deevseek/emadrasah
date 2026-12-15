@@ -9,6 +9,7 @@ use App\Http\Requests\Pmbm\SubmitApplicantRequest;
 use App\Models\PmbmApplicant;
 use App\Models\PmbmPeriod;
 use App\Services\Pmbm\RegistrationService;
+use App\Services\Pmbm\PaymentService;
 use Illuminate\Http\Request;
 
 class AdminApplicantController extends Controller
@@ -46,10 +47,21 @@ class AdminApplicantController extends Controller
         return redirect()->route('pmbm.admin.show', $applicant);
     }
 
-    public function show(PmbmApplicant $applicant, Request $request)
+    public function show(PmbmApplicant $applicant, Request $request, PaymentService $payments)
     {
         abort_unless($request->user()?->can('pmbm.applicant.view'), 403);
         $applicant->load('period.academicYear', 'period.interviewQuestions', 'period.documentRequirements', 'documents.requirement', 'histories', 'payments', 'fitting', 'interview', 'observation');
+        if ((int) $applicant->total_fee <= 0) {
+            $legacyTotal = $payments->configuredTotalFee($applicant);
+
+            if ($legacyTotal > 0) {
+                $percent = (float) ($applicant->initial_payment_percent ?: $applicant->period?->minimum_initial_payment_percent ?: 50);
+                $applicant->setAttribute('total_fee', $legacyTotal);
+                $applicant->setAttribute('initial_payment_percent', $percent);
+                $applicant->setAttribute('initial_payment_amount', (int) ceil($legacyTotal * $percent / 100));
+                $applicant->setAttribute('remaining_amount', max(0, $legacyTotal - (int) $applicant->paid_amount));
+            }
+        }
 
         // Collapse historical duplicate requirement rows by their displayed document name.
         $requirementKey = static fn ($requirement): string => mb_strtolower(trim((string) (

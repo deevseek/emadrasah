@@ -11,11 +11,55 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class PaymentService
 {
+    public function configuredTotalFee(PmbmApplicant $applicant): int
+    {
+        $applicant->loadMissing('period');
+        $period = $applicant->period;
+
+        if ($period && Schema::hasTable('pmbm_fee_items')) {
+            $periodTotal = (int) $period->feeItems()
+                ->where('is_active', true)
+                ->whereIn('applies_to', ['all', $applicant->gender])
+                ->sum('amount');
+
+            if ($periodTotal > 0) {
+                return $periodTotal;
+            }
+        }
+
+        if (! $period
+            || ! Schema::hasTable('pmbm_settings')
+            || ! Schema::hasColumn('pmbm_settings', 'fee_items')
+            || ! Schema::hasColumn('pmbm_settings', 'academic_year_id')) {
+            return 0;
+        }
+
+        $setting = DB::table('pmbm_settings')
+            ->where('academic_year_id', $period->academic_year_id)
+            ->first();
+        $items = $setting?->fee_items
+            ? json_decode((string) $setting->fee_items, true)
+            : null;
+
+        if (! is_array($items)) {
+            return 0;
+        }
+
+        return (int) collect($items)->sum(function ($item) use ($applicant): int {
+            if (! is_array($item)) {
+                return 0;
+            }
+
+            return (int) ($item[$applicant->gender === 'male' ? 'male' : 'female'] ?? $item['amount'] ?? 0);
+        });
+    }
+
     public function record(PmbmApplicant $applicant, int $amount, string $method, ?UploadedFile $proof, ?User $actor): PmbmPayment
     {
         if ($actor) abort_unless($actor->can('pmbm.payment.record'), 403);
@@ -28,9 +72,31 @@ class PaymentService
             }
             return DB::transaction(function () use ($applicant, $amount, $method, $proof, $actor, $path): PmbmPayment {
                 $locked = PmbmApplicant::query()->lockForUpdate()->findOrFail($applicant->id);
+                if ($locked->status === PmbmStatus::Submitted) {
+                    app(WorkflowService::class)->transition($locked, PmbmStatus::WaitingPayment, $actor, 'Melanjutkan pencatatan pembayaran pendaftar lama.');
+                    $locked->refresh();
+                }
+
                 if (! in_array($locked->status, [PmbmStatus::WaitingPayment, PmbmStatus::PaymentVerification, PmbmStatus::Accepted], true)) {
                     throw ValidationException::withMessages(['payment' => 'Pembayaran tidak dapat dicatat pada tahap ini.']);
                 }
+
+                if ((int) $locked->total_fee <= 0) {
+                    $legacyTotal = $this->configuredTotalFee($locked);
+
+                    if ($legacyTotal > 0) {
+                        $percent = (float) ($locked->initial_payment_percent ?: $locked->period?->minimum_initial_payment_percent ?: 50);
+                        $initialAmount = (int) ceil($legacyTotal * $percent / 100);
+                        $locked->update([
+                            'total_fee' => $legacyTotal,
+                            'initial_payment_percent' => $percent,
+                            'initial_payment_amount' => $initialAmount,
+                            'remaining_amount' => max(0, $legacyTotal - (int) $locked->paid_amount),
+                        ]);
+                        $locked->refresh();
+                    }
+                }
+
                 if ($amount > $locked->remaining_amount) throw ValidationException::withMessages(['amount' => 'Nominal melebihi sisa biaya.']);
                 $payment = $locked->payments()->create(['amount' => $amount, 'method' => $method, 'proof_path' => $path, 'proof_mime' => $proof?->getMimeType(), 'status' => 'pending', 'paid_at' => now(), 'created_by' => $actor?->id]);
                 if ($locked->status === PmbmStatus::WaitingPayment) app(WorkflowService::class)->transition($locked, PmbmStatus::PaymentVerification, $actor);
