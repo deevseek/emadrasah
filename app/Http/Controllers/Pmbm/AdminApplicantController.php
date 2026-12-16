@@ -8,9 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Pmbm\SubmitApplicantRequest;
 use App\Models\PmbmApplicant;
 use App\Models\PmbmPeriod;
-use App\Services\Pmbm\RegistrationService;
 use App\Services\Pmbm\PaymentService;
+use App\Services\Pmbm\RegistrationService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class AdminApplicantController extends Controller
 {
@@ -45,6 +48,72 @@ class AdminApplicantController extends Controller
         [$applicant] = $service->submit($period, $request->validated(), 'offline', $request->user()->id, $request->session()->get('pmbm_offline_draft'));
         $request->session()->forget('pmbm_offline_draft');
         return redirect()->route('pmbm.admin.show', $applicant);
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->can('pmbm.applicant.delete'), 403);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:pmbm_applicants,id'],
+        ], [
+            'ids.required' => 'Pilih minimal satu pendaftar yang ingin dihapus.',
+            'ids.min' => 'Pilih minimal satu pendaftar yang ingin dihapus.',
+        ]);
+
+        $deleted = 0;
+        $skipped = 0;
+        $filesToDelete = [];
+
+        DB::transaction(function () use ($data, &$deleted, &$skipped, &$filesToDelete): void {
+            $applicants = PmbmApplicant::query()
+                ->with(['documents', 'payments'])
+                ->whereIn('id', $data['ids'])
+                ->get();
+
+            foreach ($applicants as $applicant) {
+                if ($applicant->student_id !== null) {
+                    $skipped++;
+                    continue;
+                }
+
+                foreach ($applicant->documents as $document) {
+                    if ($document->path) {
+                        $filesToDelete[] = $document->path;
+                    }
+                }
+                foreach ($applicant->payments as $payment) {
+                    if ($payment->proof_path) {
+                        $filesToDelete[] = $payment->proof_path;
+                    }
+                }
+
+                $applicant->documents()->delete();
+                $applicant->payments()->delete();
+                $applicant->histories()->delete();
+                $applicant->fitting()->delete();
+                $applicant->interview()->delete();
+                $applicant->observation()->delete();
+                $applicant->delete();
+                $deleted++;
+            }
+        });
+
+        if ($filesToDelete !== []) {
+            Storage::disk('local')->delete(array_values(array_unique($filesToDelete)));
+        }
+
+        if ($deleted === 0 && $skipped > 0) {
+            return back()->with('error', "{$skipped} pendaftar tidak bisa dihapus karena sudah dikonversi menjadi siswa aktif.");
+        }
+
+        $message = "{$deleted} pendaftar berhasil dihapus.";
+        if ($skipped > 0) {
+            $message .= " ({$skipped} dilewati karena sudah menjadi siswa aktif.)";
+        }
+
+        return back()->with('status', $message);
     }
 
     public function show(PmbmApplicant $applicant, Request $request, PaymentService $payments)

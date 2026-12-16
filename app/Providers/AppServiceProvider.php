@@ -5,7 +5,7 @@ namespace App\Providers;
 use App\Services\Foundation\AcademicPeriodService;
 use App\Services\Foundation\SchoolProfileService;
 use App\Services\Settings\ApplicationSettingService;
-use Illuminate\Support\Facades\{Event,Gate,Route};
+use Illuminate\Support\Facades\{Event,Gate,Route,URL};
 use App\Events\StudentPaymentCompleted;
 use App\Events\GuardianRegistered;
 use App\Listeners\SendSppPaymentReceiptEmail;
@@ -38,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (app()->isProduction()) {
+            URL::forceScheme('https');
+        }
+
         foreach (['rfid-attendance' => 60, 'rfid-device' => 120] as $name => $limit) {
             RateLimiter::for($name, fn (Request $request) => Limit::perMinute($limit)
                 ->by((string) $request->attributes->get('rfid_device')->id));

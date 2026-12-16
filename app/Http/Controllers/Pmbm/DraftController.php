@@ -19,9 +19,14 @@ class DraftController extends Controller
         $offline = $request->routeIs('pmbm.admin.draft.save');
         $key = $offline ? 'pmbm_offline_draft' : 'pmbm_online_draft';
         $period = PmbmPeriod::query()->where('is_open', true)->latest()->firstOrFail();
-        $rules = app(SubmitApplicantRequest::class)->rules();
+        $rules = (new SubmitApplicantRequest())->rules();
         unset($rules['documents'], $rules['documents.*'], $rules['consent']);
-        foreach ($rules as &$rule) $rule = array_values(array_diff($rule, ['required', 'accepted']));
+        foreach ($rules as &$rule) {
+            $rule = array_values(array_diff($rule, ['required', 'accepted']));
+            if (! in_array('nullable', $rule, true)) {
+                array_unshift($rule, 'nullable');
+            }
+        }
         unset($rule);
         $data = $request->validate($rules);
         $draft = PmbmApplicant::query()->whereKey($request->session()->get($key))->where('pmbm_period_id', $period->id)->where('created_by', $offline ? $request->user()->id : null)->where('status', PmbmStatus::Draft->value)->first();

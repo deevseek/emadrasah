@@ -44,6 +44,7 @@ Route::middleware(['auth', 'active', 'force-password-change'])->prefix('pmbm')->
     Route::get('/', [AdminApplicantController::class, 'index'])->middleware('permission:pmbm.applicant.view')->name('index');
     Route::get('/create', [AdminApplicantController::class, 'create'])->middleware('permission:pmbm.applicant.create')->name('create');
     Route::post('/', [AdminApplicantController::class, 'store'])->middleware('permission:pmbm.applicant.create')->name('store');
+    Route::delete('/bulk-destroy', [AdminApplicantController::class, 'bulkDestroy'])->middleware('permission:pmbm.applicant.delete')->name('bulk-destroy');
     Route::post('/draft', [DraftController::class, 'save'])->middleware('permission:pmbm.applicant.create')->name('draft.save');
     Route::post('/{applicant}/payments', [PaymentController::class, 'record'])->middleware('permission:pmbm.payment.record')->name('payment.record');
     Route::post('/{applicant}/payments/{payment}/verify', [PaymentController::class, 'verify'])->middleware('permission:pmbm.payment.verify')->name('payment.verify');
