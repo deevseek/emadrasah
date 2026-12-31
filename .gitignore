@@ -22,3 +22,6 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Konfigurasi test MySQL lokal (mesin-specific; gunakan .example)
+/phpunit.mysql.xml

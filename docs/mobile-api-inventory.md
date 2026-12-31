@@ -1,0 +1,120 @@
+# Matriks inventaris API Mobile e-Madrasah
+
+Dokumen ini mencakup cakupan API mobile v1 pada branch `feat/mobile-api-v1`.
+Sumber kebenaran adalah source code, `routes/api.php`, migration, model, service,
+dan permission yang sudah ada di aplikasi. Dokumen ini bukan pengganti OpenAPI;
+OpenAPI ditulis di `docs/openapi/mobile-api.yaml`.
+
+## 1. Cara audit dan catatan REA
+
+- REA 7.2.0 terpasang, tetapi `rea inspect` pada direktori source Laravel gagal:
+  target berupa direktori, bukan APK/bundle/binari yang bisa dianalisis.
+  Karena itu audit dilakukan manual dari source, sesuai keputusan Aditya.
+- REA hanya akan dipakai lagi bila ada APK/build web yang dapat di-inspect.
+- Clone dari `https://github.com/deevseek/emadrasah` ke root proyek
+  `/home/antdev/Dokumen/emadrasah`. Branch kerja: `feat/mobile-api-v1`.
+
+## 2. Baseline lingkungan
+
+- PHP 8.4, Laravel 12, MySQL lokal `127.0.0.1:3308`, database test `emadrasah_test`.
+- Test memakai `phpunit.mysql.xml` (lokal, tidak di-commit). Contoh aman:
+  `phpunit.mysql.xml.example`. Salin, sesuaikan nama database, lalu jalankan
+  `vendor/bin/phpunit -c phpunit.mysql.xml`.
+- `php artisan migrate:fresh` pada database test berhasil dan `migrate` ulang
+  menyatakan "Nothing to migrate", sehingga rute migrasi PMBM yang sudah
+  diperbaiki bersifat idempoten untuk database yang sudah ter-migrate.
+
+## 3. Route existing yang harus tetap kompatibel
+
+| Route | Fungsi | Status |
+| --- | --- | --- |
+| `POST api/webhooks/email/incoming` | Webhook email masuk | Dipertahankan; import controller dikoreksi dari path yang salah (`Api\EmailService` → `EmailService`) |
+| `POST api/bri/briva/inquiry`, `api/bri/briva/payment` | Callback/inquiry BRIVA SNAP Bi | Tidak diubah |
+| `POST api/bri/qris/payment` | Callback QRIS BRI | Tidak diubah |
+| `POST api/rfid/attendance` | Absensi RFID device | Tidak diubah |
+| `POST api/rfid/device/heartbeat`, `command`, `complete`, `fail` | Perintah perangkat RFID | Tidak diubah |
+
+## 4. Modul dan status
+
+Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir.
+
+| Modul / fitur web | Route web/API existing | Controller/Livewire/Service/Model | Permission | Endpoint mobile | Status |
+| --- | --- | --- | --- | --- | --- |
+| Autentikasi, profil, sesi, role/permission | Login/register web; `api/webhooks/email/incoming` | `AuthController`, `ProfileController`, `User`, `Role`, `Permission` | `auth` (tanpa permission), `users.view` untuk profil lain | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/password`, `/auth/forgot-password`, `/auth/reset-password`, `GET /me`, `GET /profile`, `PUT /profile` | ✅ |
+| Menu dan navigasi per role | Menu web Livewire | `MenuService`, `config/permissions.php` | Permission user | `GET /menu` | ✅ |
+| Dashboard ringkas per role | Dashboard web | `DashboardController`, model `Student`, `StudentAttendance`, `StudentInvoice`, `PersonnelLeaveRequest` | `students.view`, `academic-attendance.view`, `finance.invoices.view`, `personnel.leave.request.view` | `GET /dashboard` | ✅ (ringkas; tidak menggantikan laporan penuh) |
+| Profil madrasah, tahun ajaran, semester | Setting sekolah web | `SchoolController`, `SchoolProfile`, `AcademicYear`, `Semester` | `school.view` atau permission setting | `GET /school-profile`, `GET /academic-years`, `GET /academic-years/{id}/semesters`, `GET /periods/active` | ✅ |
+| Siswa | Data siswa web | `StudentController`, `Student`, `ClassroomMembership` | `students.view`, `.create`, `.update`, `.change-status`, `.view-sensitive` | `GET/POST /students`, `GET/PUT /students/{id}`, `PATCH /students/{id}/status` | ✅ |
+| Kelas/rombel dan anggota | Kelas web | `ClassroomController`, `Classroom`, `ClassroomMembership` | `classrooms.view`, `.create`, `.update`, `.manage-students` | `GET/POST /classes`, `GET/PUT /classes/{id}`, `POST/DELETE /classes/{id}/members` | ✅ |
+| Absensi siswa | Absensi web | `AttendanceController`, `StudentAttendance`, `StudentRfidCard` | `academic-attendance.view`, `.manage` | `GET/POST /attendance`, `POST /attendance/scan` | ✅ (manual dan RFID upsert; perangkat fisik belum teruji) |
+| Nilai | Nilai web | `GradeController`, `StudentGrade`, `AcademicSubject`, `Semester` | `academic-grades.view`, `.manage` | `GET/POST /grades` | ✅ (input banyak nilai per mata pelajaran; konversi/rapor belum) |
+| Portal orang tua: anak, jadwal, absensi/izin, SPP, konsultasi, profil | Portal orang tua web | Belum ada controller mobile khusus | `students.view`, `finance.invoices.view`, `academic-attendance.view`, `consultation.*` | Belum dibuat | ⏳ tahap berikutnya |
+| HRD/kepegawaian: personalia, absensi pegawai, perangkat, izin/cuti, payroll, kasbon, laporan | HRD web | `PersonnelController`, `PersonnelLeaveRequest`, `PersonnelPayroll`, `DeviceAttendance`, service payroll | `personnel.*`, `payroll.*`, `leave.*` | Belum dibuat | ⏳ |
+| Keuangan: jenis tagihan, tagihan, generate SPP, pembayaran, BRIVA/QRIS/BRI, rekonsiliasi, laporan | Keuangan web | `Finance\StudentInvoice`, `StudentPayment`, `FeeType`, service generate SPP, callback BRI | `finance.*`, `payment.*` | Belum dibuat; callback BRI tetap di `routes/api.php` | ⏳ |
+| SPMB/PMBM: periode, pendaftar, dokumen, wawancara/observasi, fitting, pembayaran, status, laporan, pengaturan | SPMB web/PMBM | `PmbmApplicant`, `PmbmPayment`, `PmbmDecision`, workflow service | `pmbm.*` | Belum dibuat; workflow wajib memakai service existing | ⏳ |
+| Akademik lanjutan: mapel, jadwal, jurnal mengajar, laporan, konsultasi, kenaikan kelas | Akademik web | `AcademicSubject`, `SchoolSchedule`, `TeachingJournal`, `PromotionService` | `academic.*`, `schedules.*`, `promotion.*` | Belum dibuat | ⏳ |
+| Website publik/admin, berita, program, fasilitas, prestasi, testimoni, statistik | Website web | `News`, `Program`, `Facility`, `Achievement`, `Testimonial`, `Statistic` | `website.*`, `news.*` | Belum dibuat (publik mungkin tanpa auth) | ⏳ |
+| Email dan notifikasi | Mail/notification web | Mailer, `notifications` table | `notifications.*` | Belum dibuat | ⏳ |
+| Laporan/export CSV/XLSX/PDF, upload/download, print | Laporan web | `ExportService`, `PdfService`, `Attachment` | `reports.export`, `students.export` | Belum dibuat | ⏳ |
+| RFID dan face recognition mobile | RFID/face web | `RfidAttendanceController`, `FaceRecognitionService`, device controllers | `academic-attendance.manage`, `face.*` | Belum dibuat; endpoint device existing tidak diubah | ⏳ |
+| Audit log dan pengaturan aplikasi/perangkat | Setting web | `activity_log`, `ApplicationSettingService`, device settings | `audit.view`, `settings.manage` | Belum dibuat | ⏳ |
+
+## 5. Endpoint baru fondasi + akademik (32 route)
+
+| Method | Path | Permission | Catatan |
+| --- | --- | --- | --- |
+| POST | `/api/v1/mobile/auth/login` | Publik (rate limit 6/menit) | Balasan token, user, permissions, menu, `must_change_password` |
+| POST | `/api/v1/mobile/auth/refresh` | Sanctum | Token baru, token lama dicabut |
+| POST | `/api/v1/mobile/auth/logout` | Sanctum | Mencabut token saat ini |
+| POST | `/api/v1/mobile/auth/logout-all` | Sanctum | Mencabut semua token user |
+| PUT | `/api/v1/mobile/auth/password` | Sanctum | Ganti password, cabut token lain |
+| POST | `/api/v1/mobile/auth/forgot-password` | Publik (rate limit) | Kirim email reset |
+| POST | `/api/v1/mobile/auth/reset-password` | Publik (rate limit) | Reset dengan token |
+| GET | `/api/v1/mobile/me` | Sanctum + akun aktif | Profil, role, permission |
+| GET | `/api/v1/mobile/profile` | Sanctum | Profil dan permission |
+| PUT | `/api/v1/mobile/profile` | Sanctum | Nama/telepon/email personalia milik sendiri |
+| GET | `/api/v1/mobile/menu` | Sanctum | Menu dari permission user, bukan hardcode role |
+| GET | `/api/v1/mobile/dashboard` | Sanctum + permission data | Ringkasan per role |
+| GET | `/api/v1/mobile/school-profile` | Sanctum | Nama, NPSN, alamat, tahun ajaran/semester aktif |
+| GET | `/api/v1/mobile/academic-years` | Sanctum | Daftar tahun ajaran |
+| GET | `/api/v1/mobile/academic-years/{academicYear}/semesters` | Sanctum | Semester per tahun |
+| GET | `/api/v1/mobile/periods/active` | Sanctum | Tahun ajaran/semester aktif |
+| GET | `/api/v1/mobile/students` | `students.view` | Pencarian `q`, filter `classroom_id`/`status`/`academic_year_id`, sort, pagination |
+| GET | `/api/v1/mobile/students/{id}` | `students.view` | Detail; NIK/alamat/telepon hanya dengan `students.view-sensitive` |
+| POST | `/api/v1/mobile/students` | `students.create` | Validasi dan unique NISN |
+| PUT | `/api/v1/mobile/students/{id}` | `students.update` | Perbarui data |
+| PATCH | `/api/v1/mobile/students/{id}/status` | `students.change-status` | Aktif/nonaktif/lulus/keluar |
+| GET | `/api/v1/mobile/classes` | `classrooms.view` | Filter tahun ajaran/grade level, pagination, `student_count` |
+| GET | `/api/v1/mobile/classes/{id}` | `classrooms.view` | Detail dan anggota |
+| POST | `/api/v1/mobile/classes` | `classrooms.create` | Tambah rombel |
+| PUT | `/api/v1/mobile/classes/{id}` | `classrooms.update` | Perbarui rombel |
+| POST | `/api/v1/mobile/classes/{id}/members` | `classrooms.manage-students` | Tambah/update anggota (upsert, `joined_at` terisi) |
+| DELETE | `/api/v1/mobile/classes/{id}/members/{studentId}` | `classrooms.manage-students` | Keluarkan anggota |
+| GET | `/api/v1/mobile/attendance` | `academic-attendance.view` | Filter siswa/kelas/tanggal/status, pagination |
+| POST | `/api/v1/mobile/attendance` | `academic-attendance.manage` | Catat/perbarui absensi per siswa+tanggal (idempoten) |
+| POST | `/api/v1/mobile/attendance/scan` | `academic-attendance.manage` | Scan RFID, upsert, normalisasi UID |
+| GET | `/api/v1/mobile/grades` | `academic-grades.view` | Filter siswa/kelas/mata pelajaran/semester, pagination |
+| POST | `/api/v1/mobile/grades` | `academic-grades.manage` | Simpan banyak nilai per siswa/mata pelajaran (upsert) |
+
+## 6. Format respons dan error
+
+- Sukses: `{"message": "...", "data": ...}`; daftar: `data` berisi array dan `meta` berisi `pagination` (`current_page`, `per_page`, `total`, `last_page`, `from`, `to`).
+- Validasi gagal: 422, `code: VALIDATION_ERROR`, `errors` berisi field pesan.
+- Tanpa auth: 401 `UNAUTHENTICATED`. Tidak punya izin: 403 `FORBIDDEN`.
+- Akun nonaktif: 403 (middleware `EnsureMobileActive`).
+- Token Sanctum berlaku 7 hari. `refresh` mengeluarkan token baru dan mencabut token lama. Ganti password mencabut token lain. Logout hanya token saat ini; logout-all semua token.
+
+## 7. Perubahan dependency dan migration
+
+- Menambahkan `laravel/sanctum:^4.0` di `composer.json`; migration
+  `2027_01_01_012144_create_personal_access_tokens_table` (Sanctum).
+- `barryvdh/laravel-dompdf` tetap di `composer.json` dan kini ada di lock beserta dependensinya (`dompdf/dompdf`, `masterminds/html5`, `sabberworm/php-css-parser`, `dompdf/php-font-lib`).
+- Perubahan lain di lock: patch/minor Symfony (`console`, `string`, polyfill) karena resolusi ulang; tidak ada perubahan framework Laravel/Livewire/Permission. `composer audit` melaporkan 122 temuan kerentanan pada 19 paket; ini dilaporkan, tidak diubah di checkpoint ini.
+- Migration PMBM yang sudah ada diperbaiki hanya dengan guard `Schema::hasTable`/`hasColumn` dan penggantian `isEmpty()` pada `count()`, agar aman diulang pada database yang sudah ter-migrate. Migration yang sudah berjalan tidak diubah secara skema.
+- `phpunit.mysql.xml` tidak di-commit; gunakan `phpunit.mysql.xml.example` yang tidak memuat password/secret.
+
+## 8. Blocker dan batas uji
+
+- Kredensial BRI production, perangkat RFID fisik, dan layanan face recognition production tidak teruji; test hanya memakai mock/database.
+- Test existing: baseline awal 398 test dengan 28 error + 37 failure. Regresi baru pada fondasi/akademik harus dibandingkan dengan baseline ini; kegagalan lama di luar cakupan dicatat, tidak diperluas tanpa persetujuan.
+- Portal orang tua, HRD, keuangan, SPMB, akademik lanjutan, website, email/notifikasi, export, RFID/face mobile, audit, dan pengaturan aplikasi belum punya endpoint; matriks ini menandai statusnya agar tidak diklaim selesai.

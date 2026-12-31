@@ -9,7 +9,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('pmbm_payments', function (Blueprint $table) {
-            $table->string('proof_mime', 100)->nullable()->after('proof_path');
+            if (! Schema::hasColumn('pmbm_payments', 'proof_mime')) {
+                $table->string('proof_mime', 100)->nullable()->after('proof_path');
+            }
         });
     }
 

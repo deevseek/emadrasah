@@ -5,15 +5,19 @@ use App\Exceptions\RfidUidConflictException;
 use App\Http\Middleware\AuthenticateIncomingEmail;
 use App\Http\Middleware\AuthenticateRfidDevice;
 use App\Http\Middleware\EnsureApplicationIsAvailable;
+use App\Http\Middleware\EnsureMobileActive;
 use App\Http\Middleware\EnsureUserHasPermission;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\LogRfidAttendanceRequest;
 use App\Http\Middleware\VerifyBriSnapBiCallback;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -46,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'permission' => EnsureUserHasPermission::class,
             'force-password-change' => ForcePasswordChange::class,
+            'mobile.active' => EnsureMobileActive::class,
             'rfid.device' => AuthenticateRfidDevice::class,
             'rfid.attendance.diagnostics' => LogRfidAttendanceRequest::class,
             'bri.callback' => VerifyBriSnapBiCallback::class,
@@ -65,5 +70,39 @@ return Application::configure(basePath: dirname(__DIR__))
                 'errors' => ['uid' => [$exception->getMessage()]],
                 'error_code' => RfidUidConflictException::ERROR_CODE,
             ], 422);
+        });
+
+        $exceptions->render(function (ValidationException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'code' => 'VALIDATION_ERROR',
+                'errors' => $exception->errors(),
+            ], 422);
+        });
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => 'Authentication required.',
+                'code' => 'UNAUTHENTICATED',
+            ], 401);
+        });
+
+        $exceptions->render(function (AccessDeniedHttpException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => 'Anda tidak memiliki izin untuk tindakan ini.',
+                'code' => 'FORBIDDEN',
+            ], 403);
         });
     })->create();

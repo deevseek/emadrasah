@@ -13,8 +13,18 @@ class Student extends Model
     protected function casts(): array { return ['birth_date' => 'date']; }
     public function createdBy(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }
     public function updatedBy(): BelongsTo { return $this->belongsTo(User::class, 'updated_by'); }
-    public function getGenderLabelAttribute(): string { return config("students.genders.{$this->gender}", $this->gender); }
-    public function getStatusLabelAttribute(): string { return config("students.statuses.{$this->status}", $this->status); }
+    public function getGenderLabelAttribute(): string
+    {
+        $key = $this->gender ?: 'unknown';
+
+        return config("students.genders.{$key}", (string) ($this->gender ?: 'Belum diisi'));
+    }
+    public function getStatusLabelAttribute(): string
+    {
+        $key = $this->status ?: 'active';
+
+        return config("students.statuses.{$key}", (string) ($this->status ?: 'Aktif'));
+    }
     public function getAgeLabelAttribute(): string { if (! $this->birth_date) return 'Umur belum diketahui'; $diff = $this->birth_date->diff(now()); return $diff->y.' tahun'.($diff->m ? ' '.$diff->m.' bulan' : ''); }
     public function getDisplayBirthInformationAttribute(): string { return collect([$this->birth_place, $this->birth_date?->translatedFormat('d F Y')])->filter()->join(', ') ?: '—'; }
     public function getParentOrGuardianNameAttribute(): string { return $this->mother_name ?: ($this->father_name ?: ($this->guardian_name ?: '—')); }
@@ -38,5 +48,14 @@ class Student extends Model
     public function rfidCards(): HasMany { return $this->hasMany(StudentRfidCard::class); }
     public function attendances(): HasMany { return $this->hasMany(StudentAttendance::class); }
     public function activeRfidCard(): HasOne { return $this->hasOne(StudentRfidCard::class)->where('is_active', true)->latestOfMany(); }
-    public function getCurrentClassroomNameAttribute(): string { return $this->activeClassroomMembership?->classroom?->display_name ?: ($this->classroom_label ?: 'Belum ditempatkan'); }
+    public function getCurrentClassroomNameAttribute(): string
+    {
+        $membership = $this->relationLoaded('activeClassroomMembership')
+            ? $this->getRelation('activeClassroomMembership')
+            : $this->activeClassroomMembership()->first();
+
+        $classroom = $membership === null ? null : ($membership->relationLoaded('classroom') ? $membership->getRelation('classroom') : $membership->classroom()->first());
+
+        return $classroom?->display_name ?: ($this->classroom_label ?: 'Belum ditempatkan');
+    }
 }
