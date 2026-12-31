@@ -10,6 +10,12 @@ use App\Http\Controllers\Api\Mobile\V1\AuthController;
 use App\Http\Controllers\Api\Mobile\V1\AttendanceController;
 use App\Http\Controllers\Api\Mobile\V1\ClassroomController;
 use App\Http\Controllers\Api\Mobile\V1\DashboardController;
+use App\Http\Controllers\Api\Mobile\V1\Finance\FeeTypeController as MobileFeeTypeController;
+use App\Http\Controllers\Api\Mobile\V1\Finance\InvoiceController as MobileInvoiceController;
+use App\Http\Controllers\Api\Mobile\V1\Finance\PaymentController as MobilePaymentController;
+use App\Http\Controllers\Api\Mobile\V1\Finance\ReconciliationController as MobileReconciliationController;
+use App\Http\Controllers\Api\Mobile\V1\Finance\ReportController as MobileReportController;
+use App\Http\Controllers\Api\Mobile\V1\Finance\SppController as MobileSppController;
 use App\Http\Controllers\Api\Mobile\V1\Hrd\AttendanceController as HrdAttendanceController;
 use App\Http\Controllers\Api\Mobile\V1\Hrd\CashAdvanceController as HrdCashAdvanceController;
 use App\Http\Controllers\Api\Mobile\V1\Hrd\DeviceController as HrdDeviceController;
@@ -78,6 +84,34 @@ Route::prefix('v1/mobile')->group(function (): void {
 
         Route::get('/grades', [GradeController::class, 'index'])->middleware('permission:academic-grades.view');
         Route::post('/grades', [GradeController::class, 'store'])->middleware('permission:academic-grades.manage');
+
+        Route::prefix('finance')->group(function (): void {
+            Route::get('/fee-types', [MobileFeeTypeController::class, 'index'])->middleware('permission:finance.fee-type.manage');
+            Route::post('/fee-types', [MobileFeeTypeController::class, 'store'])->middleware(['permission:finance.fee-type.manage', 'throttle:10,1']);
+            Route::get('/fee-types/{feeType}', [MobileFeeTypeController::class, 'show'])->middleware('permission:finance.fee-type.manage');
+            Route::put('/fee-types/{feeType}', [MobileFeeTypeController::class, 'update'])->middleware('permission:finance.fee-type.manage');
+            Route::patch('/fee-types/{feeType}/toggle', [MobileFeeTypeController::class, 'toggle'])->middleware('permission:finance.fee-type.manage');
+
+            Route::get('/spp/preview', [MobileSppController::class, 'preview'])->middleware('permission:finance.invoice.create');
+            Route::post('/spp/preview', [MobileSppController::class, 'preview'])->middleware('permission:finance.invoice.create');
+            Route::post('/spp/generate', [MobileSppController::class, 'generate'])->middleware(['permission:finance.invoice.create', 'throttle:5,1']);
+
+            Route::get('/invoices', [MobileInvoiceController::class, 'index'])->middleware('permission:finance.invoice.view');
+            Route::get('/invoices/{invoice}', [MobileInvoiceController::class, 'show'])->middleware('permission:finance.invoice.view');
+
+            Route::get('/payments', [MobilePaymentController::class, 'index'])->middleware('permission:finance.payment.view');
+            Route::get('/payments/{payment}', [MobilePaymentController::class, 'show'])->middleware('permission:finance.payment.view');
+            Route::post('/payments', [MobilePaymentController::class, 'store'])->middleware(['permission:finance.payment.create-manual', 'throttle:10,1']);
+
+            Route::get('/bri/reconciliation', [MobileReconciliationController::class, 'index'])->middleware('permission:finance.bri.reconcile');
+            Route::get('/bri/reconciliation/{transaction}', [MobileReconciliationController::class, 'show'])->middleware('permission:finance.bri.reconcile');
+            Route::post('/bri/reconciliation', [MobileReconciliationController::class, 'reconcileByPayload'])->middleware(['permission:finance.bri.reconcile', 'throttle:20,1']);
+            Route::post('/bri/reconciliation/{transaction}', [MobileReconciliationController::class, 'reconcile'])->middleware(['permission:finance.bri.reconcile', 'throttle:20,1']);
+
+            Route::get('/reports', [MobileReportController::class, 'index'])->middleware('permission:finance.report.view');
+            Route::get('/reports/export', [MobileReportController::class, 'export'])->middleware('permission:finance.report.view');
+            Route::get('/reports/export/csv', [MobileReportController::class, 'export'])->middleware('permission:finance.report.view');
+        });
 
         Route::get('/parent/children', [ParentPortalController::class, 'children'])->middleware('permission:parent.children.view');
         Route::get('/parent/children/{id}', [ParentPortalController::class, 'show'])->middleware('permission:parent.children.view');

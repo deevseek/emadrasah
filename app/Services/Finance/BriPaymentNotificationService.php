@@ -62,7 +62,7 @@ final class BriPaymentNotificationService
             $transaction = BankTransaction::query()->where('provider', 'BRI')->where('provider_reference', $providerReference)->lockForUpdate()->first();
             $transaction ??= BankTransaction::create(['provider' => 'BRI', 'external_id' => $qris->partner_reference, 'provider_reference' => $providerReference, 'partner_reference' => $qris->partner_reference, 'transaction_type' => 'qris_payment', 'amount' => $amount, 'status' => 'pending', 'occurred_at' => $payload['paidTime'] ?? $payload['transactionDate'] ?? now(), 'request_reference' => $qris->invoice->invoice_number, 'raw_payload' => $payload]);
             $transaction->update(['raw_payload' => $payload, 'amount' => $amount]);
-            if (bccomp($amount, (string) $qris->amount, 2) !== 0) {
+            if (\App\Support\Money::compare($amount, (string) $qris->amount) !== 0) {
                 $transaction->update(['status' => 'needs_review']);
                 return $transaction;
             }

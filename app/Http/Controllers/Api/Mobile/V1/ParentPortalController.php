@@ -259,11 +259,31 @@ class ParentPortalController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
         }
+        if ($request->filled('academic_year_id')) {
+            $query->where('academic_year_id', $request->integer('academic_year_id'));
+        }
+        if ($request->filled('semester_id')) {
+            $query->where('semester_id', $request->integer('semester_id'));
+        }
+        if ($request->filled('fee_type_id')) {
+            $query->whereHas('items', fn ($q) => $q->where('fee_type_id', $request->integer('fee_type_id')));
+        }
+        if ($request->filled('month')) {
+            $month = (string) $request->query('month');
+            $query->whereMonth('billing_month', preg_match('/^(\d{4})-(\d{2})$/', $month, $matches) === 1 ? (int) $matches[2] : (int) $month);
+        }
         if ($request->filled('date_from')) {
             $query->whereDate('due_date', '>=', $request->query('date_from'));
         }
         if ($request->filled('date_to')) {
             $query->whereDate('due_date', '<=', $request->query('date_to'));
+        }
+        if ($request->filled('search')) {
+            $search = (string) $request->query('search');
+            $query->where(function ($q) use ($search): void {
+                $q->where('invoice_number', 'like', "%{$search}%")
+                    ->orWhereHas('student', fn ($s) => $s->where(fn ($x) => $x->where('full_name', 'like', "%{$search}%")->orWhere('nisn', 'like', "%{$search}%")->orWhere('nisn', 'like', "%{$search}%")));
+            });
         }
 
         $query->latest('issue_date')->latest('due_date');
@@ -306,11 +326,29 @@ class ParentPortalController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
         }
+        if ($request->filled('academic_year_id')) {
+            $query->whereHas('invoice.academicYear', fn ($q) => $q->where('id', $request->integer('academic_year_id')));
+        }
+        if ($request->filled('semester_id')) {
+            $query->whereHas('invoice.semester', fn ($q) => $q->where('id', $request->integer('semester_id')));
+        }
+        if ($request->filled('month')) {
+            $month = (string) $request->query('month');
+            $query->whereMonth('paid_at', preg_match('/^(\d{4})-(\d{2})$/', $month, $matches) === 1 ? (int) $matches[2] : (int) $month);
+        }
         if ($request->filled('date_from')) {
             $query->whereDate('paid_at', '>=', $request->query('date_from'));
         }
         if ($request->filled('date_to')) {
             $query->whereDate('paid_at', '<=', $request->query('date_to'));
+        }
+        if ($request->filled('search')) {
+            $search = (string) $request->query('search');
+            $query->where(function ($q) use ($search): void {
+                $q->where('payment_number', 'like', "%{$search}%")
+                    ->orWhereHas('invoice', fn ($i) => $i->where('invoice_number', 'like', "%{$search}%"))
+                    ->orWhereHas('student', fn ($s) => $s->where('full_name', 'like', "%{$search}%"));
+            });
         }
 
         $query->latest('paid_at');
