@@ -34,5 +34,5 @@ class Personnel extends Model
             ? $this->user !== null
             : $this->user()->exists();
     }
-    public function getInitialsAttribute():string{return str($this->full_name)->replaceMatches('/[^\pL\s]/u','')->squish()->explode(' ')->take(2)->map(fn($w)=>str($w)->substr(0,1))->join('')->upper()->toString();}
+    public function getInitialsAttribute():string{return collect(str($this->full_name)->replaceMatches('/[^\pL\s]/u','')->squish()->explode(' ')->take(2))->map(fn($w)=>mb_strtoupper(substr($w,0,1)))->join('');}
 }

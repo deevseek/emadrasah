@@ -60,6 +60,12 @@ class ApplicationSettingService
         return $this->all()[$key] ?? $fallback;
     }
 
+    public function refresh(): void
+    {
+        $this->resolved = null;
+        Cache::forget(self::CACHE_KEY);
+    }
+
     public function update(User $actor, array $values, array $files = []): void
     {
         $old = $this->all();

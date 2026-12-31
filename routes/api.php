@@ -10,6 +10,13 @@ use App\Http\Controllers\Api\Mobile\V1\AuthController;
 use App\Http\Controllers\Api\Mobile\V1\AttendanceController;
 use App\Http\Controllers\Api\Mobile\V1\ClassroomController;
 use App\Http\Controllers\Api\Mobile\V1\DashboardController;
+use App\Http\Controllers\Api\Mobile\V1\Hrd\AttendanceController as HrdAttendanceController;
+use App\Http\Controllers\Api\Mobile\V1\Hrd\CashAdvanceController as HrdCashAdvanceController;
+use App\Http\Controllers\Api\Mobile\V1\Hrd\DeviceController as HrdDeviceController;
+use App\Http\Controllers\Api\Mobile\V1\Hrd\LeaveController as HrdLeaveController;
+use App\Http\Controllers\Api\Mobile\V1\Hrd\PayrollController as HrdPayrollController;
+use App\Http\Controllers\Api\Mobile\V1\Hrd\PersonnelController as HrdPersonnelController;
+use App\Http\Controllers\Api\Mobile\V1\Hrd\ReportController as HrdReportController;
 use App\Http\Controllers\Api\Mobile\V1\GradeController;
 use App\Http\Controllers\Api\Mobile\V1\MenuController;
 use App\Http\Controllers\Api\Mobile\V1\ParentPortalController;
@@ -84,5 +91,50 @@ Route::prefix('v1/mobile')->group(function (): void {
         Route::get('/parent/children/{id}/payments/{paymentId}/receipt', [ParentPortalController::class, 'receipt'])->middleware('permission:parent.finance.view');
         Route::get('/parent/children/{id}/consultation', [ParentPortalController::class, 'consultation'])->middleware('permission:parent.consultation.use');
         Route::post('/parent/children/{id}/consultation', [ParentPortalController::class, 'storeConsultation'])->middleware(['permission:parent.consultation.use', 'throttle:30,1']);
+
+        Route::prefix('hrd')->group(function (): void {
+            Route::get('/personnel', [HrdPersonnelController::class, 'index'])->middleware('permission:personnel.view');
+            Route::get('/personnel/me', [HrdPersonnelController::class, 'me']);
+            Route::get('/personnel/{personnel}', [HrdPersonnelController::class, 'show'])->middleware('permission:personnel.view');
+
+            Route::get('/attendance/today', [HrdAttendanceController::class, 'today'])->middleware('permission:personnel-attendance.check|personnel-attendance.view');
+            Route::get('/attendance', [HrdAttendanceController::class, 'index'])->middleware('permission:personnel-attendance.view|personnel-attendance.view-all');
+            Route::get('/attendance/{attendance}', [HrdAttendanceController::class, 'show'])->middleware('permission:personnel-attendance.view|personnel-attendance.view-all');
+            Route::post('/attendance/challenge', [HrdAttendanceController::class, 'challenge'])->middleware(['permission:personnel-attendance.check', 'throttle:30,1']);
+            Route::post('/attendance/check-in', [HrdAttendanceController::class, 'checkIn'])->middleware(['permission:personnel-attendance.check', 'throttle:30,1']);
+            Route::post('/attendance/check-out', [HrdAttendanceController::class, 'checkOut'])->middleware(['permission:personnel-attendance.check', 'throttle:30,1']);
+            Route::post('/attendance/face-verify', [HrdAttendanceController::class, 'faceVerify'])->middleware('permission:personnel-attendance.check');
+
+            Route::get('/attendance-devices', [HrdDeviceController::class, 'index'])->middleware('permission:personnel-attendance.manage-devices|personnel-attendance.register-device');
+            Route::get('/attendance-devices/mine', [HrdDeviceController::class, 'mine'])->middleware('permission:personnel-attendance.register-device');
+            Route::post('/attendance-devices', [HrdDeviceController::class, 'store'])->middleware(['permission:personnel-attendance.register-device', 'throttle:10,1']);
+            Route::patch('/attendance-devices/{device}/approve', [HrdDeviceController::class, 'approve'])->middleware('permission:personnel-attendance.manage-devices');
+            Route::patch('/attendance-devices/{device}/revoke', [HrdDeviceController::class, 'revoke'])->middleware('permission:personnel-attendance.manage-devices');
+
+            Route::get('/leave', [HrdLeaveController::class, 'index'])->middleware('permission:personnel-leave.view|personnel-leave.view-all');
+            Route::post('/leave', [HrdLeaveController::class, 'store'])->middleware(['permission:personnel-leave.request', 'throttle:10,1']);
+            Route::get('/leave/{leave}', [HrdLeaveController::class, 'show'])->middleware('permission:personnel-leave.view|personnel-leave.view-all');
+            Route::post('/leave/{leave}/approve', [HrdLeaveController::class, 'approve'])->middleware('permission:personnel-leave.approve');
+            Route::post('/leave/{leave}/reject', [HrdLeaveController::class, 'reject'])->middleware('permission:personnel-leave.approve');
+            Route::post('/leave/{leave}/cancel', [HrdLeaveController::class, 'cancel'])->middleware('throttle:10,1');
+
+            Route::get('/payroll', [HrdPayrollController::class, 'index'])->middleware('permission:personnel-payroll.view|personnel-payroll.view-own');
+            Route::post('/payroll', [HrdPayrollController::class, 'store'])->middleware(['permission:personnel-payroll.create', 'throttle:5,1']);
+            Route::get('/payroll/batches', [HrdPayrollController::class, 'batches'])->middleware('permission:personnel-payroll.view');
+            Route::post('/payroll/batches', [HrdPayrollController::class, 'batchStore'])->middleware(['permission:personnel-payroll.create', 'throttle:10,1']);
+            Route::get('/payroll/batches/{batch}', [HrdPayrollController::class, 'batchShow'])->middleware('permission:personnel-payroll.view');
+            Route::post('/payroll/batches/{batch}/approve', [HrdPayrollController::class, 'batchApprove'])->middleware('permission:personnel-payroll.approve');
+            Route::post('/payroll/batches/{batch}/execute', [HrdPayrollController::class, 'batchExecute'])->middleware('permission:personnel-payroll.disburse');
+            Route::get('/payroll/{payroll}', [HrdPayrollController::class, 'show'])->middleware('permission:personnel-payroll.view|personnel-payroll.view-own');
+
+            Route::get('/cash-advance', [HrdCashAdvanceController::class, 'index'])->middleware('permission:personnel-cash-advance.view|personnel-cash-advance.view-own');
+            Route::post('/cash-advance', [HrdCashAdvanceController::class, 'store'])->middleware(['permission:personnel-cash-advance.create|personnel-cash-advance.request', 'throttle:10,1']);
+            Route::post('/cash-advance/{advance}/approve', [HrdCashAdvanceController::class, 'approve'])->middleware('permission:personnel-cash-advance.approve');
+            Route::post('/cash-advance/{advance}/reject', [HrdCashAdvanceController::class, 'reject'])->middleware('permission:personnel-cash-advance.approve');
+            Route::post('/cash-advance/{advance}/disburse', [HrdCashAdvanceController::class, 'disburse'])->middleware('permission:personnel-cash-advance.disburse');
+            Route::post('/cash-advance/{advance}/payment', [HrdCashAdvanceController::class, 'payment'])->middleware('permission:personnel-cash-advance.payment');
+
+            Route::get('/reports', [HrdReportController::class, 'index'])->middleware('permission:personnel-attendance.report|personnel-payroll.report');
+        });
     });
 });

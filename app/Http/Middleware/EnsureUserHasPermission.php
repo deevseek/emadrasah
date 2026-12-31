@@ -12,7 +12,9 @@ class EnsureUserHasPermission
 {
     public function handle(Request $request, Closure $next, string $permission): Response
     {
-        abort_unless($request->user()?->can($permission), 403);
+        $permissions = explode('|', $permission);
+
+        abort_unless(collect($permissions)->contains(fn (string $item): bool => $request->user()?->can($item) === true), 403);
 
         return $next($request);
     }

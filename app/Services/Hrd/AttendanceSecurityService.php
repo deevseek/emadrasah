@@ -42,5 +42,10 @@ class AttendanceSecurityService
  private function device(Personnel $p,Request $r):?PersonnelAttendanceDevice
  {if(!$this->settings->get('hrd_attendance_device_binding_enabled',true))return null;$uuid=(string)$r->input('device_uuid');if(!Str::isUuid($uuid))throw new AttendanceSecurityException('DEVICE_NOT_TRUSTED','Identitas perangkat tidak valid.',403);$hash=hash('sha256',strtolower($uuid));$device=PersonnelAttendanceDevice::where('personnel_id',$p->id)->where('device_uuid_hash',$hash)->first();if($device?->revoked_at)throw new AttendanceSecurityException('DEVICE_REVOKED','Perangkat ini telah dicabut oleh HRD.',403);if(!$device){if(PersonnelAttendanceDevice::where('personnel_id',$p->id)->whereNull('revoked_at')->count()>=(int)$this->settings->get('hrd_attendance_max_devices',2))throw new AttendanceSecurityException('DEVICE_NOT_TRUSTED','Batas jumlah perangkat absensi telah tercapai.',403);$trusted=!$this->settings->get('hrd_attendance_new_device_requires_approval',false);$device=PersonnelAttendanceDevice::create(['personnel_id'=>$p->id,'device_uuid_hash'=>$hash,'device_name'=>$r->input('device_name','Perangkat pribadi'),'browser'=>$r->input('browser'),'platform'=>$r->input('platform'),'user_agent_hash'=>hash('sha256',(string)$r->userAgent()),'first_seen_at'=>now(),'last_seen_at'=>now(),'is_trusted'=>$trusted,'trusted_at'=>$trusted?now():null]);}if(!$device->is_trusted)throw new AttendanceSecurityException('DEVICE_NOT_TRUSTED','Perangkat belum disetujui HRD.',403);$device->update(['last_seen_at'=>now()]);return$device;}
  private function assertPersonnel(Personnel $p):void{if(!$p->is_active)throw new AttendanceSecurityException('PERSONNEL_INACTIVE','Status personalia tidak aktif.',403);}
- private function sessionHash(Request $r):string{return hash('sha256',$r->session()->getId().'|'.config('app.key'));}
+ private function sessionHash(Request $r):string
+    {
+        $session = $r->hasSession() ? $r->session()->getId() : 'mobile|'.$r->userAgent().'|'.$r->ip();
+
+        return hash('sha256',$session.'|'.config('app.key'));
+    }
 }

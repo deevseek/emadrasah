@@ -49,7 +49,7 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | Absensi siswa | Absensi web | `AttendanceController`, `StudentAttendance`, `StudentRfidCard` | `academic-attendance.view`, `.manage` | `GET/POST /attendance`, `POST /attendance/scan` | ✅ (manual dan RFID upsert; perangkat fisik belum teruji) |
 | Nilai | Nilai web | `GradeController`, `StudentGrade`, `AcademicSubject`, `Semester` | `academic-grades.view`, `.manage` | `GET/POST /grades` | ✅ (input banyak nilai per mata pelajaran; konversi/rapor belum) |
 | Portal orang tua: anak, jadwal, absensi/izin, SPP, konsultasi, profil | Portal orang tua web (`routes/parent.php`, `ParentPortal\DashboardController`, `ConsultationController`, `StudentLeaveService`, `ConsultationService`, `PaymentReceiptService`) | `ParentPortalController`, resource `Parent*`, `StoreStudentLeaveRequest`, `GuardianAccessService` | `parent.children.view`, `parent.schedule.view`, `parent.attendance.view`, `parent.leave.create/view`, `parent.finance.view`, `parent.consultation.use` | 12 endpoint di bawah | ✅ |
-| HRD/kepegawaian: personalia, absensi pegawai, perangkat, izin/cuti, payroll, kasbon, laporan | HRD web | `PersonnelController`, `PersonnelLeaveRequest`, `PersonnelPayroll`, `DeviceAttendance`, service payroll | `personnel.*`, `payroll.*`, `leave.*` | Belum dibuat | ⏳ |
+| HRD/kepegawaian: personalia, absensi pegawai, perangkat, izin/cuti, payroll, kasbon, laporan | HRD web (`routes/hrd.php`, `PersonnelController`, `PersonnelLeaveController`, `PersonnelPayrollController`, `PersonnelCashAdvanceController`, `AttendanceDeviceController`, `AttendanceService`, `AttendanceDeviceService`, `LeaveService`, `CashAdvanceService`, `PayrollPaymentBatchService`, `HrdReportService`) | `Hrd\{Personnel,Attendance,Device,Leave,Payroll,CashAdvance,Report}Controller`, resource `Personnel*`/`AttendanceDeviceResource`/`CashAdvanceResource`/`PayrollBatchResource`, Form Request HRD, `AttendanceSecurityService` fallback session stateless | `personnel.view/view-sensitive`, `personnel-attendance.view/view-all/check/manage-devices`, `personnel-leave.view/view-all/request/approve`, `personnel-payroll.view/view-own/create/approve/disburse`, `personnel-cash-advance.view/view-own/request/approve/disburse/payment` | 36 endpoint di bawah | ✅ |
 | Keuangan: jenis tagihan, tagihan, generate SPP, pembayaran, BRIVA/QRIS/BRI, rekonsiliasi, laporan | Keuangan web | `Finance\StudentInvoice`, `StudentPayment`, `FeeType`, service generate SPP, callback BRI | `finance.*`, `payment.*` | Belum dibuat; callback BRI tetap di `routes/api.php` | ⏳ |
 | SPMB/PMBM: periode, pendaftar, dokumen, wawancara/observasi, fitting, pembayaran, status, laporan, pengaturan | SPMB web/PMBM | `PmbmApplicant`, `PmbmPayment`, `PmbmDecision`, workflow service | `pmbm.*` | Belum dibuat; workflow wajib memakai service existing | ⏳ |
 | Akademik lanjutan: mapel, jadwal, jurnal mengajar, laporan, konsultasi, kenaikan kelas | Akademik web | `AcademicSubject`, `SchoolSchedule`, `TeachingJournal`, `PromotionService` | `academic.*`, `schedules.*`, `promotion.*` | Belum dibuat | ⏳ |
@@ -59,7 +59,7 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | RFID dan face recognition mobile | RFID/face web | `RfidAttendanceController`, `FaceRecognitionService`, device controllers | `academic-attendance.manage`, `face.*` | Belum dibuat; endpoint device existing tidak diubah | ⏳ |
 | Audit log dan pengaturan aplikasi/perangkat | Setting web | `activity_log`, `ApplicationSettingService`, device settings | `audit.view`, `settings.manage` | Belum dibuat | ⏳ |
 
-## 5. Endpoint baru fondasi, akademik, dan portal orang tua (44 route)
+## 5. Endpoint baru fondasi, akademik, portal orang tua, dan HRD (80 route)
 
 | Method | Path | Permission | Catatan |
 | --- | --- | --- | --- |
@@ -115,6 +115,20 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 
 Catatan: pembayaran manual tidak diekspos ke orang tua. Inisiasi pembayaran memakai kanal BRI/QRIS/VA yang sudah ada; API menyediakan status tagihan/pembayaran dan unduhan tanda terima. Generate SPP dan proses keputusan izin tetap di sisi staf/admin, bukan endpoint orang tua.
 
+### HRD/kepegawaian (36 route)
+
+| Area | Endpoint | Permission | Catatan |
+| --- | --- | --- | --- |
+| Personalia | `GET /hrd/personnel`, `GET /hrd/personnel/{personnel}`, `GET /hrd/personnel/me` | `personnel.view` (list/detail); `me` untuk akun terhubung | Pencarian/filter `gender`, `employment_status`, `position`, `active`, `account`, sort; NIK/telepon/email/alamat/tanggal lahir hanya bila `personnel.view-sensitive`; data pribadi lain selalu disamarkan |
+| Absensi pegawai | `GET /hrd/attendance`, `GET /hrd/attendance/today`, `GET /hrd/attendance/{attendance}`, `POST /hrd/attendance/challenge`, `POST /hrd/attendance/check-in`, `POST /hrd/attendance/check-out`, `POST /hrd/attendance/face-verify` | `personnel-attendance.view/view-all` untuk baca; `.../check` untuk check-in/out/face | Filter status/method/shift/tanggal/search, sort, pagination; check-in/out memakai challenge/nonce/device dan lokasi sesuai setting; duplikat challenge 409, check-in ganda 409, check-out tanpa check-in 409 |
+| Perangkat | `GET /hrd/attendance-devices`, `GET /hrd/attendance-devices/mine`, `POST /hrd/attendance-devices`, `PATCH /hrd/attendance-devices/{device}/approve`, `PATCH /hrd/attendance-devices/{device}/revoke` | `register-device` untuk daftar milik sendiri/daftar; `manage-devices` untuk approve/revoke | Registrasi UUID sama idempotent; perangkat baru menunggu validasi sesuai setting; hash UUID/user agent tidak diekspos |
+| Izin/cuti | `GET /hrd/leave`, `POST /hrd/leave`, `GET /hrd/leave/{leave}`, `POST /hrd/leave/{leave}/approve`, `.../reject`, `.../cancel` | `personnel-leave.view/view-all` baca, `request` ajukan, `approve` putuskan | Overlap pending/approved 422; approve mensinkronkan absensi via `LeaveService`; reject butuh alasan; cancel hanya pemilik pending |
+| Payroll | `GET /hrd/payroll`, `POST /hrd/payroll`, `GET /hrd/payroll/{payroll}`, `GET /hrd/payroll/batches`, `POST /hrd/payroll/batches`, `GET /hrd/payroll/batches/{batch}`, `POST /hrd/payroll/batches/{batch}/approve`, `.../execute` | `personnel-payroll.view/view-own/create/approve/disburse` | Generate via `ProcessAttendancePayroll`; duplikat periode 422; batch memakai `PayrollPaymentBatchService`; pembuat batch tidak boleh menyetujui (403); eksekusi memakai `disburse`; snapshot bank tidak diekspos |
+| Kasbon | `GET /hrd/cash-advance`, `POST /hrd/cash-advance`, `POST /hrd/cash-advance/{advance}/approve`, `.../reject`, `.../disburse`, `.../payment` | `personnel-cash-advance.view/view-own/request/approve/disburse/payment` | `Idempotency-Key` pada pengajuan; approve/reject/disable/cair sesuai service; pembayaran menyiapkan sisa; data bank tidak diekspos |
+| Laporan HRD | `GET /hrd/reports` | `personnel-attendance.report` atau `personnel-payroll.report` | Ringkasan absensi/payroll/izin/kasbon, rekap per personalia, daftar absensi paginasi; filter tanggal |
+
+Catatan implementasi: `EnsureUserHasPermission` mendefinisikan notasi `|` sebagai OR agar pola `permission:a|b` pada route web/mobile konsisten. `AttendanceSecurityService::sessionHash` memakai fallback per agent/IP saat request API tidak memakai session store, sehingga challenge/absensi mobile tetap bekerja tanpa session. Payroll dan kasbon tetap memakai service existing; audit/activity log tertulis oleh service/controller.
+
 ## 6. Format respons dan error
 
 - Sukses: `{"message": "...", "data": ...}`; daftar: `data` berisi array dan `meta` berisi `pagination` (`current_page`, `per_page`, `total`, `last_page`, `from`, `to`).
@@ -135,5 +149,5 @@ Catatan: pembayaran manual tidak diekspos ke orang tua. Inisiasi pembayaran mema
 ## 8. Blocker dan batas uji
 
 - Kredensial BRI production, perangkat RFID fisik, dan layanan face recognition production tidak teruji; test hanya memakai mock/database.
-- Test mobile: 27 test / 214 assertion lulus (8 auth + 9 akademik + 10 portal orang tua). Full suite: 425 test, 2026 assertion, 28 error, 35 failure — himpunan nama kegagalan identik dengan checkpoint `ef4a37e`; tidak ada kegagalan baru pada modul portal. Kegagalan lama tetap di HRD/Academic/Personnel/web dengan penyebab yang sudah dijelaskan.
-- HRD, keuangan, SPMB, akademik lanjutan, website, email/notifikasi, export, RFID/face mobile, audit, dan pengaturan aplikasi belum punya endpoint; matriks ini menandai statusnya agar tidak diklaim selesai.
+- Test mobile: 38 test / 309 assertion lulus (8 auth + 9 akademik + 10 portal orang tua + 11 HRD). Full suite: 436 test, 2143 assertion, 28 error, 29 failure, 3 skipped, 2 risky; tidak ada kegagalan/baru pada modul HRD. Himpunan kegagalan baru kosong; 6 kegagalan lama dari checkpoint portal tidak terulang pada run ini, sisanya tetap kegagalan lama dengan penyebab yang sudah dijelaskan.
+- Keuangan, SPMB, akademik lanjutan, website, email/notifikasi, export, RFID/face mobile, audit, dan pengaturan aplikasi belum punya endpoint; matriks ini menandai statusnya agar tidak diklaim selesai.
