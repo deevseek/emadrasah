@@ -20,8 +20,18 @@ class ProfileController extends Controller
     {
         $user = $request->user()->load('roles', 'personnel', 'guardianProfile');
 
+        $guardian = $user->guardianProfile;
+
         return response()->json($this->ok([
             'user' => new \App\Http\Resources\Mobile\UserResource($user),
+            'guardian' => $guardian === null ? null : [
+                'id' => $guardian->id,
+                'name' => $guardian->name,
+                'phone_number' => $guardian->phone_number,
+                'relationship' => $guardian->relationship,
+                'is_active' => (bool) $guardian->is_active,
+                'children_count' => $guardian->students()->count(),
+            ],
             'permissions' => $user->getAllPermissions()->pluck('name')->values(),
         ], 'Profil pengguna berhasil diambil.'));
     }
@@ -45,8 +55,27 @@ class ProfileController extends Controller
             ])->save();
         }
 
+        $guardian = $user->guardianProfile;
+        if ($guardian !== null) {
+            $guardian->forceFill([
+                'name' => $validated['name'],
+                'phone_number' => $validated['phone'] ?? $guardian->phone_number,
+            ])->save();
+        }
+
+        $user->load('roles', 'personnel', 'guardianProfile');
+        $guardian = $user->guardianProfile;
+
         return response()->json($this->ok([
-            'user' => new \App\Http\Resources\Mobile\UserResource($user->load('roles', 'personnel', 'guardianProfile')),
+            'user' => new \App\Http\Resources\Mobile\UserResource($user),
+            'guardian' => $guardian === null ? null : [
+                'id' => $guardian->id,
+                'name' => $guardian->name,
+                'phone_number' => $guardian->phone_number,
+                'relationship' => $guardian->relationship,
+                'is_active' => (bool) $guardian->is_active,
+                'children_count' => $guardian->students()->count(),
+            ],
         ], 'Profil berhasil diperbarui.'));
     }
 }

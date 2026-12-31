@@ -31,6 +31,20 @@ class GuardianAccessService
         return $guardian;
     }
 
+    public function link(User $user, int $studentId): ?StudentGuardian
+    {
+        $guardian = $this->guardianOrNull($user);
+
+        if ($guardian === null) {
+            return null;
+        }
+
+        return StudentGuardian::query()
+            ->where('guardian_id', $guardian->id)
+            ->where('student_id', $studentId)
+            ->first();
+    }
+
     public function student(User $user, int $studentId, string $capability = 'can_view_academic'): Student
     {
         $guardian = $this->guardian($user);

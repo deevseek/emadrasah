@@ -48,7 +48,7 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | Kelas/rombel dan anggota | Kelas web | `ClassroomController`, `Classroom`, `ClassroomMembership` | `classrooms.view`, `.create`, `.update`, `.manage-students` | `GET/POST /classes`, `GET/PUT /classes/{id}`, `POST/DELETE /classes/{id}/members` | ✅ |
 | Absensi siswa | Absensi web | `AttendanceController`, `StudentAttendance`, `StudentRfidCard` | `academic-attendance.view`, `.manage` | `GET/POST /attendance`, `POST /attendance/scan` | ✅ (manual dan RFID upsert; perangkat fisik belum teruji) |
 | Nilai | Nilai web | `GradeController`, `StudentGrade`, `AcademicSubject`, `Semester` | `academic-grades.view`, `.manage` | `GET/POST /grades` | ✅ (input banyak nilai per mata pelajaran; konversi/rapor belum) |
-| Portal orang tua: anak, jadwal, absensi/izin, SPP, konsultasi, profil | Portal orang tua web | Belum ada controller mobile khusus | `students.view`, `finance.invoices.view`, `academic-attendance.view`, `consultation.*` | Belum dibuat | ⏳ tahap berikutnya |
+| Portal orang tua: anak, jadwal, absensi/izin, SPP, konsultasi, profil | Portal orang tua web (`routes/parent.php`, `ParentPortal\DashboardController`, `ConsultationController`, `StudentLeaveService`, `ConsultationService`, `PaymentReceiptService`) | `ParentPortalController`, resource `Parent*`, `StoreStudentLeaveRequest`, `GuardianAccessService` | `parent.children.view`, `parent.schedule.view`, `parent.attendance.view`, `parent.leave.create/view`, `parent.finance.view`, `parent.consultation.use` | 12 endpoint di bawah | ✅ |
 | HRD/kepegawaian: personalia, absensi pegawai, perangkat, izin/cuti, payroll, kasbon, laporan | HRD web | `PersonnelController`, `PersonnelLeaveRequest`, `PersonnelPayroll`, `DeviceAttendance`, service payroll | `personnel.*`, `payroll.*`, `leave.*` | Belum dibuat | ⏳ |
 | Keuangan: jenis tagihan, tagihan, generate SPP, pembayaran, BRIVA/QRIS/BRI, rekonsiliasi, laporan | Keuangan web | `Finance\StudentInvoice`, `StudentPayment`, `FeeType`, service generate SPP, callback BRI | `finance.*`, `payment.*` | Belum dibuat; callback BRI tetap di `routes/api.php` | ⏳ |
 | SPMB/PMBM: periode, pendaftar, dokumen, wawancara/observasi, fitting, pembayaran, status, laporan, pengaturan | SPMB web/PMBM | `PmbmApplicant`, `PmbmPayment`, `PmbmDecision`, workflow service | `pmbm.*` | Belum dibuat; workflow wajib memakai service existing | ⏳ |
@@ -59,7 +59,7 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | RFID dan face recognition mobile | RFID/face web | `RfidAttendanceController`, `FaceRecognitionService`, device controllers | `academic-attendance.manage`, `face.*` | Belum dibuat; endpoint device existing tidak diubah | ⏳ |
 | Audit log dan pengaturan aplikasi/perangkat | Setting web | `activity_log`, `ApplicationSettingService`, device settings | `audit.view`, `settings.manage` | Belum dibuat | ⏳ |
 
-## 5. Endpoint baru fondasi + akademik (32 route)
+## 5. Endpoint baru fondasi, akademik, dan portal orang tua (44 route)
 
 | Method | Path | Permission | Catatan |
 | --- | --- | --- | --- |
@@ -96,6 +96,25 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | GET | `/api/v1/mobile/grades` | `academic-grades.view` | Filter siswa/kelas/mata pelajaran/semester, pagination |
 | POST | `/api/v1/mobile/grades` | `academic-grades.manage` | Simpan banyak nilai per siswa/mata pelajaran (upsert) |
 
+### Portal orang tua (12 route)
+
+| Method | Path | Permission | Catatan |
+| --- | --- | --- | --- |
+| GET | `/api/v1/mobile/parent/children` | `parent.children.view` | Anak terhubung, filter `q`/`academic_year_id`, pagination |
+| GET | `/api/v1/mobile/parent/children/{id}` | `parent.children.view` | Detail anak, rombel, wali kelas, absensi hari ini, ringkasan keuangan |
+| GET | `/api/v1/mobile/parent/children/{id}/schedule` | `parent.schedule.view` | Jadwal aktif, current/next hari ini, filter `day`/`subject_id`, pagination |
+| GET | `/api/v1/mobile/parent/children/{id}/attendances` | `parent.attendance.view` | Filter tanggal/status, ringkasan status, pagination |
+| POST | `/api/v1/mobile/parent/children/{id}/leave-requests` | `parent.leave.create` | Ajukan izin siswa via `StudentLeaveService`; overlap dengan pending/approved ditolak 422; rate limit 10/menit |
+| GET | `/api/v1/mobile/parent/children/{id}/leave-requests` | `parent.leave.view` | Riwayat izin milik orang tua + anak, filter status/tanggal |
+| GET | `/api/v1/mobile/parent/children/{id}/invoices` | `parent.finance.view` | Tagihan SPP, filter status/tanggal jatuh tempo, pagination |
+| GET | `/api/v1/mobile/parent/children/{id}/invoices/{invoiceId}` | `parent.finance.view` | Detail tagihan + item |
+| GET | `/api/v1/mobile/parent/children/{id}/payments` | `parent.finance.view` | Riwayat pembayaran, filter metode/status/tanggal; tidak memuat `bank_reference`/metadata |
+| GET | `/api/v1/mobile/parent/children/{id}/payments/{paymentId}/receipt` | `parent.finance.view` | PDF tanda terima via `PaymentReceiptService`; kepemilikan dan permission diperiksa |
+| GET | `/api/v1/mobile/parent/children/{id}/consultation` | `parent.consultation.use` | Riwayat pesan dengan wali kelas, tandai baca, filter `after` |
+| POST | `/api/v1/mobile/parent/children/{id}/consultation` | `parent.consultation.use` | Kirim pesan via `ConsultationService`; duplikat dalam 2 menit mengembalikan 200 `duplicated: true`; rate limit 30/menit |
+
+Catatan: pembayaran manual tidak diekspos ke orang tua. Inisiasi pembayaran memakai kanal BRI/QRIS/VA yang sudah ada; API menyediakan status tagihan/pembayaran dan unduhan tanda terima. Generate SPP dan proses keputusan izin tetap di sisi staf/admin, bukan endpoint orang tua.
+
 ## 6. Format respons dan error
 
 - Sukses: `{"message": "...", "data": ...}`; daftar: `data` berisi array dan `meta` berisi `pagination` (`current_page`, `per_page`, `total`, `last_page`, `from`, `to`).
@@ -116,5 +135,5 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 ## 8. Blocker dan batas uji
 
 - Kredensial BRI production, perangkat RFID fisik, dan layanan face recognition production tidak teruji; test hanya memakai mock/database.
-- Test existing: baseline awal 398 test dengan 28 error + 37 failure. Regresi baru pada fondasi/akademik harus dibandingkan dengan baseline ini; kegagalan lama di luar cakupan dicatat, tidak diperluas tanpa persetujuan.
-- Portal orang tua, HRD, keuangan, SPMB, akademik lanjutan, website, email/notifikasi, export, RFID/face mobile, audit, dan pengaturan aplikasi belum punya endpoint; matriks ini menandai statusnya agar tidak diklaim selesai.
+- Test mobile: 27 test / 214 assertion lulus (8 auth + 9 akademik + 10 portal orang tua). Full suite: 425 test, 2026 assertion, 28 error, 35 failure — himpunan nama kegagalan identik dengan checkpoint `ef4a37e`; tidak ada kegagalan baru pada modul portal. Kegagalan lama tetap di HRD/Academic/Personnel/web dengan penyebab yang sudah dijelaskan.
+- HRD, keuangan, SPMB, akademik lanjutan, website, email/notifikasi, export, RFID/face mobile, audit, dan pengaturan aplikasi belum punya endpoint; matriks ini menandai statusnya agar tidak diklaim selesai.

@@ -24,20 +24,24 @@ trait Paginates
         $result = $query->paginate($perPage, ['*'], 'page', $page);
 
         $items = $result->getCollection()->map(fn ($model): object => new $resourceClass($model))->values();
-        $to = $result->currentPage() * $result->perPage();
 
         return [
             'data' => $items,
-            'meta' => [
-                'pagination' => [
-                    'current_page' => $result->currentPage(),
-                    'per_page' => $result->perPage(),
-                    'total' => $result->total(),
-                    'last_page' => $result->lastPage(),
-                    'from' => max(0, $to - $result->perPage() + 1),
-                    'to' => min($to, $result->total()),
-                ],
-            ],
+            'meta' => ['pagination' => $this->paginationMeta($result)],
+        ];
+    }
+
+    protected function paginationMeta(LengthAwarePaginator $result): array
+    {
+        $to = $result->currentPage() * $result->perPage();
+
+        return [
+            'current_page' => $result->currentPage(),
+            'per_page' => $result->perPage(),
+            'total' => $result->total(),
+            'last_page' => $result->lastPage(),
+            'from' => max(0, $to - $result->perPage() + 1),
+            'to' => min($to, $result->total()),
         ];
     }
 }

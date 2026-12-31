@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Mobile\V1\ClassroomController;
 use App\Http\Controllers\Api\Mobile\V1\DashboardController;
 use App\Http\Controllers\Api\Mobile\V1\GradeController;
 use App\Http\Controllers\Api\Mobile\V1\MenuController;
+use App\Http\Controllers\Api\Mobile\V1\ParentPortalController;
 use App\Http\Controllers\Api\Mobile\V1\ProfileController;
 use App\Http\Controllers\Api\Mobile\V1\SchoolController;
 use App\Http\Controllers\Api\Mobile\V1\StudentController;
@@ -70,5 +71,18 @@ Route::prefix('v1/mobile')->group(function (): void {
 
         Route::get('/grades', [GradeController::class, 'index'])->middleware('permission:academic-grades.view');
         Route::post('/grades', [GradeController::class, 'store'])->middleware('permission:academic-grades.manage');
+
+        Route::get('/parent/children', [ParentPortalController::class, 'children'])->middleware('permission:parent.children.view');
+        Route::get('/parent/children/{id}', [ParentPortalController::class, 'show'])->middleware('permission:parent.children.view');
+        Route::get('/parent/children/{id}/schedule', [ParentPortalController::class, 'schedule'])->middleware('permission:parent.schedule.view');
+        Route::get('/parent/children/{id}/attendances', [ParentPortalController::class, 'attendances'])->middleware('permission:parent.attendance.view');
+        Route::post('/parent/children/{id}/leave-requests', [ParentPortalController::class, 'storeLeave'])->middleware(['permission:parent.leave.create', 'throttle:10,1']);
+        Route::get('/parent/children/{id}/leave-requests', [ParentPortalController::class, 'leaveRequests'])->middleware('permission:parent.leave.view');
+        Route::get('/parent/children/{id}/invoices', [ParentPortalController::class, 'invoices'])->middleware('permission:parent.finance.view');
+        Route::get('/parent/children/{id}/invoices/{invoiceId}', [ParentPortalController::class, 'showInvoice'])->middleware('permission:parent.finance.view');
+        Route::get('/parent/children/{id}/payments', [ParentPortalController::class, 'payments'])->middleware('permission:parent.finance.view');
+        Route::get('/parent/children/{id}/payments/{paymentId}/receipt', [ParentPortalController::class, 'receipt'])->middleware('permission:parent.finance.view');
+        Route::get('/parent/children/{id}/consultation', [ParentPortalController::class, 'consultation'])->middleware('permission:parent.consultation.use');
+        Route::post('/parent/children/{id}/consultation', [ParentPortalController::class, 'storeConsultation'])->middleware(['permission:parent.consultation.use', 'throttle:30,1']);
     });
 });
