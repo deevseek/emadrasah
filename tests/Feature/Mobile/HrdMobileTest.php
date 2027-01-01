@@ -404,7 +404,8 @@ class HrdMobileTest extends TestCase
             ->assertOk();
 
         $this->assertSame(3, PersonnelAttendance::where('personnel_id', $personnel->id)
-            ->whereBetween('attendance_date', ['2026-11-10', '2026-11-12'])
+            ->whereDate('attendance_date', '>=', '2026-11-10')
+            ->whereDate('attendance_date', '<=', '2026-11-12')
             ->where('status', 'sakit')
             ->count());
 

@@ -5,6 +5,7 @@ namespace App\Services\Pmbm;
 use App\Enums\Pmbm\ApplicantStatus;
 use App\Mail\PmbmRegistrationReceiptMail;
 use App\Models\{AcademicYear,Student,User};
+use App\Models\PmbmPeriod;
 use App\Models\Pmbm\{PmbmApplicant,PmbmApplicantDocument,PmbmDocumentRequirement,PmbmSetting,PmbmStatusHistory};
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\{DB,Mail};
@@ -16,7 +17,7 @@ class PmbmRegistrationService {
   if ($data['nik'] ?? null) { if (PmbmApplicant::where('academic_year_id',$year->id)->where('nik',$data['nik'])->exists()) throw ValidationException::withMessages(['nik'=>'NIK sudah digunakan pada pendaftaran tahun ajaran ini.']); }
   $documents=$data['documents']??[]; $this->assertRequiredDocuments($documents); unset($data['documents'],$data['consent']);
   $number=$setting->registration_prefix.'-'.$year->starts_at->format('Y').'-'.str_pad((string)(PmbmApplicant::where('academic_year_id',$year->id)->lockForUpdate()->count()+1),4,'0',STR_PAD_LEFT);
-  $applicant=PmbmApplicant::create(['academic_year_id'=>$year->id,'registration_number'=>$number,'registration_source'=>$source,'status'=>ApplicantStatus::Draft,'full_name'=>$data['full_name'],'nickname'=>$data['nickname']??null,'nik'=>$data['nik']??null,'nisn'=>$data['nisn']??null,'citizenship'=>$data['citizenship'],'gender'=>$data['gender'],'religion'=>$data['religion'],'aspiration'=>$data['aspiration']??null,'child_order'=>$data['child_order']??null,'sibling_count'=>$data['sibling_count']??null,'birth_place'=>$data['birth_place'],'birth_date'=>$data['birth_date'],'parent_email'=>$data['parent_email']??null,'parent_phone'=>$data['parent_phone'],'data'=>$data,'submitted_at'=>now(),'consent_at'=>now(),'public_token'=>bin2hex(random_bytes(32)),'created_by'=>$actor?->id]);
+  $applicant=PmbmApplicant::create(['academic_year_id'=>$year->id,'pmbm_period_id'=>PmbmPeriod::where('academic_year_id',$year->id)->orderByDesc('id')->value('id'),'registration_number'=>$number,'registration_source'=>$source,'status'=>ApplicantStatus::Draft,'full_name'=>$data['full_name'],'nickname'=>$data['nickname']??null,'nik'=>$data['nik']??null,'nisn'=>$data['nisn']??null,'citizenship'=>$data['citizenship'],'gender'=>$data['gender'],'religion'=>$data['religion'],'aspiration'=>$data['aspiration']??null,'child_order'=>$data['child_order']??null,'sibling_count'=>$data['sibling_count']??null,'birth_place'=>$data['birth_place'],'birth_date'=>$data['birth_date'],'parent_email'=>$data['parent_email']??null,'parent_phone'=>$data['parent_phone'],'data'=>$data,'submitted_at'=>now(),'consent_at'=>now(),'public_token'=>bin2hex(random_bytes(32)),'created_by'=>$actor?->id]);
   foreach($documents as $type=>$file) if($file instanceof UploadedFile) $this->storeDocument($applicant,$type,$file);
   $this->transition($applicant,ApplicantStatus::Submitted,$actor,'Pendaftaran dikirim.');
   if ($applicant->parent_email) DB::afterCommit(fn()=>Mail::to($applicant->parent_email)->queue(new PmbmRegistrationReceiptMail($applicant)));
@@ -25,6 +26,79 @@ class PmbmRegistrationService {
  private function assertAvailable(?PmbmSetting $setting,string $source): void { if(!$setting||!$setting->enabled||($source==='online'&&!$setting->online_registration_enabled)||($source==='offline'&&!$setting->offline_registration_enabled)||($source==='online'&&$setting->registration_open_at&&now()->lt($setting->registration_open_at))||($source==='online'&&$setting->registration_close_at&&now()->gt($setting->registration_close_at))||($setting->quota_total && PmbmApplicant::where('academic_year_id',$setting->academic_year_id)->count() >= $setting->quota_total)) throw ValidationException::withMessages(['academic_year_id'=>'Pendaftaran SPMB tidak sedang dibuka untuk tahun ajaran ini.']); }
  private function assertRequiredDocuments(array $documents): void { /* Berkas boleh menyusul dan diverifikasi paralel dengan pembayaran. */ }
  public function update(PmbmApplicant $applicant,array $data,?User $actor=null): void { DB::transaction(function()use($applicant,$data,$actor){$documents=$data['documents']??[];unset($data['documents'],$data['consent']);$applicant->update(['academic_year_id'=>$data['academic_year_id'],'full_name'=>$data['full_name'],'nickname'=>$data['nickname']??null,'nik'=>$data['nik']??null,'nisn'=>$data['nisn']??null,'citizenship'=>$data['citizenship'],'gender'=>$data['gender'],'religion'=>$data['religion'],'aspiration'=>$data['aspiration']??null,'child_order'=>$data['child_order']??null,'sibling_count'=>$data['sibling_count']??null,'birth_place'=>$data['birth_place'],'birth_date'=>$data['birth_date'],'parent_email'=>$data['parent_email']??null,'parent_phone'=>$data['parent_phone'],'data'=>$data]);foreach($documents as $type=>$file)if($file instanceof UploadedFile)$this->storeDocument($applicant,$type,$file);}); }
+ public function createDraft(array $data,string $source,?User $actor=null): PmbmApplicant { return DB::transaction(function () use ($data,$source,$actor) {
+  $year=AcademicYear::findOrFail($data['academic_year_id']);
+  $setting=PmbmSetting::where('academic_year_id',$year->id)->lockForUpdate()->first();
+  $this->assertAvailable($setting,$source);
+  $publicToken=bin2hex(random_bytes(32));
+  $applicant=PmbmApplicant::create([
+   'academic_year_id'=>$year->id,
+   'pmbm_period_id'=>PmbmPeriod::where('academic_year_id',$year->id)->orderByDesc('id')->value('id'),
+   'registration_source'=>$source,
+   'status'=>ApplicantStatus::Draft,
+   'full_name'=>$data['full_name']??null,
+   'nickname'=>$data['nickname']??null,
+   'nik'=>$data['nik']??null,
+   'nisn'=>$data['nisn']??null,
+   'citizenship'=>$data['citizenship']??null,
+   'gender'=>$data['gender']??null,
+   'religion'=>$data['religion']??null,
+   'aspiration'=>$data['aspiration']??null,
+   'child_order'=>$data['child_order']??null,
+   'sibling_count'=>$data['sibling_count']??null,
+   'birth_place'=>$data['birth_place']??null,
+   'birth_date'=>$data['birth_date']??null,
+   'parent_email'=>$data['parent_email']??null,
+   'parent_phone'=>$data['parent_phone']??null,
+   'data'=>$data,
+   'public_token'=>$publicToken,
+   'status_token_hash'=>hash('sha256',$publicToken),
+   'created_by'=>$actor?->id,
+  ]);
+  return $applicant;
+ }); }
+ public function submitDraft(PmbmApplicant $draft,array $data,?User $actor=null): PmbmApplicant { return DB::transaction(function () use ($draft,$data,$actor) {
+  $applicant=PmbmApplicant::query()->lockForUpdate()->findOrFail($draft->id);
+  if ($applicant->status!==ApplicantStatus::Draft) {
+    if ($applicant->submitted_at!==null) return $applicant;
+    throw ValidationException::withMessages(['status'=>'Pendaftaran tidak dapat dilanjutkan pada tahap ini.']);
+  }
+  $payload=array_merge((array) $applicant->data,$data);
+  unset($payload['documents'],$payload['consent']);
+  $year=AcademicYear::findOrFail($payload['academic_year_id']);
+  $setting=PmbmSetting::where('academic_year_id',$year->id)->lockForUpdate()->first();
+  $this->assertAvailable($setting,$applicant->registration_source);
+  if (($payload['nik']??null)!==null && PmbmApplicant::where('academic_year_id',$year->id)->where('nik',$payload['nik'])->whereKeyNot($applicant->id)->exists()) throw ValidationException::withMessages(['nik'=>'NIK sudah digunakan pada pendaftaran tahun ajaran ini.']);
+  $documents=$data['documents']??[];
+  $this->assertRequiredDocuments($documents);
+  $number=$setting->registration_prefix.'-'.$year->starts_at->format('Y').'-'.str_pad((string)(PmbmApplicant::where('academic_year_id',$year->id)->lockForUpdate()->count()+1),4,'0',STR_PAD_LEFT);
+  $applicant->update([
+   'academic_year_id'=>$year->id,
+   'pmbm_period_id'=>PmbmPeriod::where('academic_year_id',$year->id)->orderByDesc('id')->value('id'),
+   'registration_number'=>$number,
+   'full_name'=>$payload['full_name']??$applicant->full_name,
+   'nickname'=>$payload['nickname']??$applicant->nickname,
+   'nik'=>$payload['nik']??$applicant->nik,
+   'nisn'=>$payload['nisn']??$applicant->nisn,
+   'citizenship'=>$payload['citizenship']??$applicant->citizenship,
+   'gender'=>$payload['gender']??$applicant->gender,
+   'religion'=>$payload['religion']??$applicant->religion,
+   'aspiration'=>$payload['aspiration']??$applicant->aspiration,
+   'child_order'=>$payload['child_order']??$applicant->child_order,
+   'sibling_count'=>$payload['sibling_count']??$applicant->sibling_count,
+   'birth_place'=>$payload['birth_place']??$applicant->birth_place,
+   'birth_date'=>$payload['birth_date']??$applicant->birth_date,
+   'parent_email'=>$payload['parent_email']??$applicant->parent_email,
+   'parent_phone'=>$payload['parent_phone']??$applicant->parent_phone,
+   'data'=>$payload,
+   'submitted_at'=>now(),
+   'consent_at'=>now(),
+  ]);
+  foreach($documents as $type=>$file) if($file instanceof UploadedFile) $this->storeDocument($applicant,$type,$file);
+  $this->transition($applicant,ApplicantStatus::Submitted,$actor,'Pendaftaran dikirim.');
+  if ($applicant->parent_email) DB::afterCommit(fn()=>Mail::to($applicant->parent_email)->queue(new PmbmRegistrationReceiptMail($applicant)));
+  return $applicant->refresh();
+ }); }
  public function replaceDocument(PmbmApplicant $applicant,string $type,UploadedFile $file):PmbmApplicantDocument{return DB::transaction(function()use($applicant,$type,$file){$old=$applicant->currentDocuments()->where('document_type',$type)->lockForUpdate()->latest('version')->first();if($old)$old->update(['is_current'=>false]);return PmbmApplicantDocument::create(['applicant_id'=>$applicant->id,'document_type'=>$type,'original_name'=>$file->getClientOriginalName(),'path'=>$file->store('pmbm/'.$applicant->id,'local'),'status'=>'uploaded','version'=>($old?->version??0)+1,'is_current'=>true,'replaces_document_id'=>$old?->id]);});}
  private function storeDocument(PmbmApplicant $applicant,string $type,UploadedFile $file):PmbmApplicantDocument{return $this->replaceDocument($applicant,$type,$file);}
  public function transition(PmbmApplicant $applicant, ApplicantStatus $status, ?User $actor, string $note = ''): void
@@ -56,7 +130,7 @@ class PmbmRegistrationService {
   ];
   if (! $allowedTransition && ! in_array($status, $allowed[$current?->value] ?? [], true)) throw ValidationException::withMessages(['status' => 'Perubahan status SPMB tidak sesuai tahapan proses.']);
   $applicant->update(['status'=>$status]);
-  PmbmStatusHistory::create(['applicant_id'=>$applicant->id,'from_status'=>$current?->value,'to_status'=>$status->value,'changed_by'=>$actor?->id,'note'=>$note,'changed_at'=>now()]);
+  PmbmStatusHistory::create(['pmbm_applicant_id'=>$applicant->id,'from_status'=>$current?->value,'to_status'=>$status->value,'changed_by'=>$actor?->id,'note'=>$note,'created_at'=>now()]);
   if (function_exists('activity')) activity('pmbm')->causedBy($actor)->performedOn($applicant)->withProperties(['from'=>$current?->value,'to'=>$status->value])->log('Status SPMB diperbarui.');
  }
  public function startDocumentVerification(PmbmApplicant $applicant, ?User $actor): void

@@ -22,6 +22,10 @@ class PmbmStatusHistory extends Model
             ) {
                 $history->applicant_id = $history->pmbm_applicant_id;
             }
+
+            if (! empty($history->applicant_id) && empty($history->pmbm_applicant_id) && Schema::hasColumn('pmbm_status_histories', 'pmbm_applicant_id')) {
+                $history->pmbm_applicant_id = $history->applicant_id;
+            }
         });
     }
 }

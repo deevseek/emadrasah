@@ -64,6 +64,8 @@ class PmbmPaymentService
         DB::transaction(function () use ($applicant, $payment, $approved, $note, $actor): void {
             $payment = PmbmPayment::query()->lockForUpdate()->findOrFail($payment->id);
             if ($payment->applicant_id !== $applicant->id) abort(404);
+            if ($payment->status === PaymentStatus::Verified && $approved) return;
+            if ($payment->status === PaymentStatus::Rejected && ! $approved) return;
             if ($payment->status !== PaymentStatus::Pending) throw ValidationException::withMessages(['payment' => 'Transaksi ini sudah diputuskan dan tidak dapat diverifikasi ulang.']);
             $payment->update(['status' => $approved ? PaymentStatus::Verified : PaymentStatus::Rejected, 'verification_note' => $note, 'verified_by' => $actor->id, 'verified_at' => now()]);
             $applicant->refresh();

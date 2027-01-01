@@ -9,6 +9,7 @@ use App\Http\Controllers\Pmbm\PaymentController;
 use App\Http\Controllers\Pmbm\ProcessController;
 use App\Http\Controllers\Pmbm\DocumentController;
 use App\Http\Controllers\Pmbm\DashboardController;
+use App\Http\Controllers\Api\Mobile\V1\Pmbm\PublicRegistrationController as ApiPublicRegistrationController;
 use App\Http\Controllers\Pmbm\ReportController;
 use App\Http\Controllers\Pmbm\ApplicantFileController;
 use App\Http\Controllers\Pmbm\DraftController;
@@ -21,6 +22,7 @@ Route::prefix('pmb')->name('pmbm.')->group(function (): void {
     Route::post('/daftar/draft', [DraftController::class, 'save'])->middleware('throttle:30,1')->name('draft.save');
     Route::get('/status', [PublicRegistrationController::class, 'status'])->middleware('throttle:15,1')->name('status');
     Route::get('/tanda-terima/{number}', [PublicRegistrationController::class, 'receipt'])->middleware('throttle:15,1')->name('receipt');
+    Route::get('/tanda-terima-token/{token}', [ApiPublicRegistrationController::class, 'acceptance'])->middleware('throttle:15,1')->name('public.acceptance');
     Route::post('/pembayaran/{applicant}', [PaymentController::class, 'upload'])->middleware('throttle:5,1')->name('payment.upload');
     Route::get('/dokumen/{applicant}/tanda-terima', [DocumentController::class, 'publicReceipt'])->middleware('throttle:15,1')->name('receipt.pdf');
     Route::get('/dokumen/{applicant}/formulir', [DocumentController::class, 'publicApplication'])->middleware('throttle:15,1')->name('application.pdf');

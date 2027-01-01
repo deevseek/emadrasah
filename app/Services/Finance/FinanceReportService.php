@@ -41,8 +41,11 @@ final class FinanceReportService
             ->selectRaw('source, count(*) as count, coalesce(sum(amount), 0) as total')
             ->get();
 
+        $monthExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', student_payments.paid_at)"
+            : 'DATE_FORMAT(student_payments.paid_at, "%Y-%m")';
         $monthRows = (clone $payments)
-            ->selectRaw('DATE_FORMAT(student_payments.paid_at, "%Y-%m") as month, count(*) as count, coalesce(sum(student_payments.amount), 0) as total')
+            ->selectRaw($monthExpression.' as month, count(*) as count, coalesce(sum(student_payments.amount), 0) as total')
             ->groupBy('month')
             ->orderBy('month')
             ->get();

@@ -26,6 +26,11 @@ use App\Http\Controllers\Api\Mobile\V1\Hrd\ReportController as HrdReportControll
 use App\Http\Controllers\Api\Mobile\V1\GradeController;
 use App\Http\Controllers\Api\Mobile\V1\MenuController;
 use App\Http\Controllers\Api\Mobile\V1\ParentPortalController;
+use App\Http\Controllers\Api\Mobile\V1\Pmbm\AdminApplicantController as PmbmAdminApplicantController;
+use App\Http\Controllers\Api\Mobile\V1\Pmbm\AdminReportController as PmbmAdminReportController;
+use App\Http\Controllers\Api\Mobile\V1\Pmbm\AdminSettingsController as PmbmAdminSettingsController;
+use App\Http\Controllers\Api\Mobile\V1\Pmbm\PublicPaymentController as PmbmPublicPaymentController;
+use App\Http\Controllers\Api\Mobile\V1\Pmbm\PublicRegistrationController as PmbmPublicRegistrationController;
 use App\Http\Controllers\Api\Mobile\V1\ProfileController;
 use App\Http\Controllers\Api\Mobile\V1\SchoolController;
 use App\Http\Controllers\Api\Mobile\V1\StudentController;
@@ -113,6 +118,50 @@ Route::prefix('v1/mobile')->group(function (): void {
             Route::get('/reports/export/csv', [MobileReportController::class, 'export'])->middleware('permission:finance.report.view');
         });
 
+        Route::prefix('pmbm')->group(function (): void {
+            Route::get('/applicants', [PmbmAdminApplicantController::class, 'index']);
+            Route::get('/applicants/{applicant}', [PmbmAdminApplicantController::class, 'show']);
+            Route::get('/applicants/{applicant}/workflow', [PmbmAdminApplicantController::class, 'workflow']);
+            Route::get('/applicants/{applicant}/history', [PmbmAdminApplicantController::class, 'history']);
+            Route::post('/applicants/{applicant}/verify', [PmbmAdminApplicantController::class, 'finalizeVerification']);
+            Route::post('/applicants/{applicant}/documents/{document}/verify', [PmbmAdminApplicantController::class, 'verifyDocument']);
+            Route::post('/applicants/{applicant}/fitting/schedule', [PmbmAdminApplicantController::class, 'scheduleFitting']);
+            Route::post('/applicants/{applicant}/fitting/complete', [PmbmAdminApplicantController::class, 'completeFitting']);
+            Route::post('/applicants/{applicant}/interview/schedule', [PmbmAdminApplicantController::class, 'scheduleInterview']);
+            Route::post('/applicants/{applicant}/interview/complete', [PmbmAdminApplicantController::class, 'completeInterview']);
+            Route::post('/applicants/{applicant}/child-interview/schedule', [PmbmAdminApplicantController::class, 'scheduleChildInterview']);
+            Route::post('/applicants/{applicant}/child-interview/complete', [PmbmAdminApplicantController::class, 'completeChildInterview']);
+            Route::post('/applicants/{applicant}/observation/schedule', [PmbmAdminApplicantController::class, 'scheduleObservation']);
+            Route::post('/applicants/{applicant}/observation/complete', [PmbmAdminApplicantController::class, 'completeObservation']);
+            Route::post('/applicants/{applicant}/decision', [PmbmAdminApplicantController::class, 'recommendDecision']);
+            Route::post('/applicants/{applicant}/decision/approve', [PmbmAdminApplicantController::class, 'approveDecision']);
+            Route::post('/applicants/{applicant}/decision/publish', [PmbmAdminApplicantController::class, 'publishDecision']);
+            Route::post('/applicants/{applicant}/waitlist/promote', [PmbmAdminApplicantController::class, 'promoteWaitlist']);
+            Route::post('/applicants/{applicant}/enroll', [PmbmAdminApplicantController::class, 'enroll']);
+            Route::get('/applicants/{applicant}/payments', [PmbmAdminApplicantController::class, 'payments']);
+            Route::post('/applicants/{applicant}/payments', [PmbmAdminApplicantController::class, 'storePayment']);
+            Route::post('/applicants/{applicant}/payments/{payment}/verify', [PmbmAdminApplicantController::class, 'verifyPayment']);
+            Route::get('/applicants/{applicant}/payments/{payment}/proof', [PmbmAdminApplicantController::class, 'proof']);
+            Route::get('/applicants/{applicant}/documents', [PmbmAdminApplicantController::class, 'documents']);
+            Route::post('/applicants/{applicant}/documents', [PmbmAdminApplicantController::class, 'uploadDocument']);
+            Route::post('/applicants/{applicant}/documents/{document}/replace', [PmbmAdminApplicantController::class, 'replaceDocument']);
+            Route::delete('/applicants/{applicant}/documents/{document}', [PmbmAdminApplicantController::class, 'deleteDocument']);
+            Route::get('/applicants/{applicant}/documents/{document}/download', [PmbmAdminApplicantController::class, 'downloadDocument']);
+            Route::get('/applicants/{applicant}/documents/{document}/preview', [PmbmAdminApplicantController::class, 'previewDocument']);
+            Route::get('/reports/summary', [PmbmAdminReportController::class, 'summary']);
+            Route::get('/reports', [PmbmAdminReportController::class, 'index']);
+            Route::get('/reports/export', [PmbmAdminReportController::class, 'export']);
+            Route::get('/settings', [PmbmAdminSettingsController::class, 'index']);
+            Route::post('/settings', [PmbmAdminSettingsController::class, 'store']);
+            Route::get('/settings/{period}', [PmbmAdminSettingsController::class, 'show']);
+            Route::put('/settings/{period}', [PmbmAdminSettingsController::class, 'update']);
+            Route::put('/settings/{period}/fees', [PmbmAdminSettingsController::class, 'updateFees']);
+            Route::put('/settings/{period}/documents', [PmbmAdminSettingsController::class, 'updateDocuments']);
+            Route::post('/settings/{period}/documents', [PmbmAdminSettingsController::class, 'addRequirement']);
+            Route::post('/settings/{period}/questions', [PmbmAdminSettingsController::class, 'addQuestion']);
+            Route::put('/settings/{period}/schedule', [PmbmAdminSettingsController::class, 'updateSchedule']);
+        });
+
         Route::get('/parent/children', [ParentPortalController::class, 'children'])->middleware('permission:parent.children.view');
         Route::get('/parent/children/{id}', [ParentPortalController::class, 'show'])->middleware('permission:parent.children.view');
         Route::get('/parent/children/{id}/schedule', [ParentPortalController::class, 'schedule'])->middleware('permission:parent.schedule.view');
@@ -170,5 +219,27 @@ Route::prefix('v1/mobile')->group(function (): void {
 
             Route::get('/reports', [HrdReportController::class, 'index'])->middleware('permission:personnel-attendance.report|personnel-payroll.report');
         });
+
+
     });
+        Route::prefix('pmbm/public')->group(function (): void {
+            Route::get('/information', [PmbmPublicRegistrationController::class, 'information']);
+            Route::get('/requirements', [PmbmPublicRegistrationController::class, 'requirements']);
+            Route::get('/fees', [PmbmPublicRegistrationController::class, 'fees']);
+            Route::get('/schedules', [PmbmPublicRegistrationController::class, 'schedules']);
+            Route::post('/drafts', [PmbmPublicRegistrationController::class, 'createDraft']);
+            Route::patch('/drafts/{token}', [PmbmPublicRegistrationController::class, 'updateDraft']);
+            Route::post('/drafts/{token}/submit', [PmbmPublicRegistrationController::class, 'submitDraft']);
+            Route::post('/registrations', [PmbmPublicRegistrationController::class, 'register']);
+            Route::get('/status/{token?}', [PmbmPublicRegistrationController::class, 'status']);
+            Route::get('/drafts/{token}/documents', [PmbmPublicRegistrationController::class, 'documents']);
+            Route::post('/drafts/{token}/documents', [PmbmPublicRegistrationController::class, 'uploadDocument']);
+            Route::post('/drafts/{token}/documents/{document}/replace', [PmbmPublicRegistrationController::class, 'replaceDocument']);
+            Route::delete('/drafts/{token}/documents/{document}', [PmbmPublicRegistrationController::class, 'deleteDocument']);
+            Route::get('/drafts/{token}/documents/{document}/download', [PmbmPublicRegistrationController::class, 'downloadDocument']);
+            Route::get('/drafts/{token}/acceptance', [PmbmPublicRegistrationController::class, 'acceptance']);
+            Route::post('/drafts/{token}/payments', [PmbmPublicPaymentController::class, 'store']);
+            Route::get('/drafts/{token}/payments', [PmbmPublicPaymentController::class, 'index']);
+        });
+
 });

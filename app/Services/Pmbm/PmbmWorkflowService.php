@@ -9,6 +9,7 @@ use App\Mail\PmbmResultMail;
 use App\Models\Pmbm\{PmbmApplicant, PmbmChildInterview, PmbmDecision, PmbmFitting, PmbmInterview, PmbmInterviewAnswer, PmbmInterviewQuestion, PmbmObservation, PmbmSetting};
 use App\Models\User;
 use Illuminate\Support\Facades\{DB, Mail};
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PmbmWorkflowService
@@ -68,7 +69,14 @@ class PmbmWorkflowService
             $interview = $applicant->interview()->firstOrFail();
             foreach ($data['answers'] ?? [] as $questionId => $answer) PmbmInterviewAnswer::updateOrCreate(['interview_id' => $interview->id, 'question_id' => $questionId], ['answer' => is_array($answer) ? $answer : [$answer]]);
             $answered = collect($data['answers'] ?? [])->filter(fn ($answer) => collect((array) $answer)->contains(fn ($value) => filled($value)));
-            if (PmbmInterviewQuestion::where('active', true)->where('required', true)->whereNotIn('id', $answered->keys())->exists()) throw ValidationException::withMessages(['answers' => 'Semua pertanyaan wajib harus diisi.']);
+            $requiredQuestions = PmbmInterviewQuestion::query();
+            if (Schema::hasColumn('pmbm_interview_questions', 'active')) {
+                $requiredQuestions->where('active', true);
+            } elseif (Schema::hasColumn('pmbm_interview_questions', 'is_active')) {
+                $requiredQuestions->where('is_active', true);
+            }
+            if (Schema::hasColumn('pmbm_interview_questions', 'required')) $requiredQuestions->where('required', true);
+            if ($requiredQuestions->whereNotIn('id', $answered->keys())->exists()) throw ValidationException::withMessages(['answers' => 'Semua pertanyaan wajib harus diisi.']);
             $interview->update(['started_at' => $interview->started_at ?? now(), 'completed_at' => now(), 'summary' => $data['summary'] ?? null, 'public_note' => $data['public_note'] ?? null, 'internal_note' => $data['internal_note'] ?? null]);
             $this->registration->transition($applicant, ApplicantStatus::Interviewed, $actor, 'Wawancara orang tua selesai.');
             $this->advanceWorkflow($applicant, $actor);
@@ -101,15 +109,24 @@ class PmbmWorkflowService
 
     public function completeObservation(PmbmApplicant $applicant, array $data, User $actor): void
     {
-        $this->requireStatus($applicant, ApplicantStatus::ObservationScheduled);
-        $applicant->observation()->firstOrFail()->update($data + ['observer_id' => $actor->id, 'completed_at' => now()]);
-        $this->registration->transition($applicant, ApplicantStatus::Observed, $actor, 'Observasi anak selesai.');
-        $this->advanceWorkflow($applicant, $actor);
+        $data['recommendation'] = $data['result'] ?? $data['recommendation'] ?? null;
+        unset($data['result']);
+        DB::transaction(function () use ($applicant, $data, $actor): void {
+            $this->requireStatus($applicant, ApplicantStatus::ObservationScheduled);
+            $applicant->observation()->firstOrFail()->update($data + ['observer_id' => $actor->id, 'completed_at' => now()]);
+            $this->registration->transition($applicant, ApplicantStatus::Observed, $actor, 'Observasi anak selesai.');
+            $this->advanceWorkflow($applicant, $actor);
+        });
     }
 
     public function recommendDecision(PmbmApplicant $applicant, array $data, User $actor): PmbmDecision
     {
         $this->requireStatus($applicant, ApplicantStatus::DecisionPending);
+        $existing = $applicant->decision;
+        if ($existing && ($existing->finalized_at !== null || $existing->published_at !== null)) {
+            if ($existing->decision === $data['decision']) return $existing;
+            throw ValidationException::withMessages(['decision' => 'Keputusan internal sudah disahkan dan tidak dapat diubah.']);
+        }
         $decision = PmbmDecision::updateOrCreate(['applicant_id' => $applicant->id], ['decision' => $data['decision'], 'public_note' => $data['public_note'] ?? null, 'internal_note' => $data['internal_note'] ?? null, 'decided_by' => $actor->id, 'decided_at' => now(), 'finalized_at' => null, 'published_at' => null]);
         if (! $this->setting($applicant)->require_headmaster_approval) $this->approveDecision($applicant, $actor);
         return $decision;
