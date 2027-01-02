@@ -15,7 +15,12 @@ use App\Http\Controllers\Api\Mobile\V1\ClassroomController;
 use App\Http\Controllers\Api\Mobile\V1\DashboardController;
 use App\Http\Controllers\Api\Mobile\V1\LessonScheduleController;
 use App\Http\Controllers\Api\Mobile\V1\TeacherConsultationController;
+use App\Http\Controllers\Api\Mobile\V1\EmailController;
+use App\Http\Controllers\Api\Mobile\V1\ExportController;
+use App\Http\Controllers\Api\Mobile\V1\NotificationController;
 use App\Http\Controllers\Api\Mobile\V1\TeachingJournalController;
+use App\Http\Controllers\Api\Mobile\V1\WebsiteAdminController;
+use App\Http\Controllers\Api\Mobile\V1\WebsitePublicController;
 use App\Http\Controllers\Api\Mobile\V1\Finance\FeeTypeController as MobileFeeTypeController;
 use App\Http\Controllers\Api\Mobile\V1\Finance\InvoiceController as MobileInvoiceController;
 use App\Http\Controllers\Api\Mobile\V1\Finance\PaymentController as MobilePaymentController;
@@ -268,9 +273,46 @@ Route::prefix('v1/mobile')->group(function (): void {
             Route::get('/reports', [HrdReportController::class, 'index'])->middleware('permission:personnel-attendance.report|personnel-payroll.report');
         });
 
+        Route::prefix('website/admin/content/{type}')->group(function (): void {
+            Route::get('/', [WebsiteAdminController::class, 'index'])->middleware('permission:website.content.manage');
+            Route::post('/', [WebsiteAdminController::class, 'store'])->middleware(['permission:website.content.manage', 'throttle:10,1']);
+            Route::get('/{id}', [WebsiteAdminController::class, 'show'])->middleware('permission:website.content.manage');
+            Route::put('/{id}', [WebsiteAdminController::class, 'update'])->middleware('permission:website.content.manage');
+            Route::delete('/{id}', [WebsiteAdminController::class, 'destroy'])->middleware('permission:website.content.manage');
+            Route::post('/{id}/publish', [WebsiteAdminController::class, 'publish'])->middleware(['permission:website.content.manage', 'throttle:10,1']);
+            Route::post('/{id}/archive', [WebsiteAdminController::class, 'archive'])->middleware(['permission:website.content.manage', 'throttle:10,1']);
+        });
+        Route::get('website/admin/settings', [WebsiteAdminController::class, 'settings'])->middleware('permission:website.settings.view');
+        Route::put('website/admin/settings', [WebsiteAdminController::class, 'updateSettings'])->middleware(['permission:website.settings.update', 'throttle:10,1']);
 
+        Route::get('email/outgoing', [EmailController::class, 'index'])->middleware('permission:email-service.view');
+        Route::get('email/outgoing/{outgoingEmail}', [EmailController::class, 'show'])->middleware('permission:email-service.view');
+        Route::get('email/outgoing/{outgoingEmail}/attachments/{attachment}/download', [EmailController::class, 'attachment'])
+            ->middleware('permission:email-service.view');
+        Route::post('email/outgoing', [EmailController::class, 'store'])->middleware(['permission:email-service.send', 'throttle:10,1']);
+        Route::post('email/outgoing/{outgoingEmail}/send', [EmailController::class, 'send'])
+            ->middleware(['permission:email-service.send', 'throttle:10,1']);
+        Route::post('email/outgoing/{outgoingEmail}/resend', [EmailController::class, 'resend'])
+            ->middleware(['permission:email-service.send', 'throttle:10,1']);
+
+        Route::get('notifications', [NotificationController::class, 'index'])->middleware('throttle:30,1');
+        Route::get('notifications/latest', [NotificationController::class, 'latest'])->middleware('throttle:30,1');
+        Route::patch('notifications/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:30,1');
+        Route::patch('notifications/{notification}', [NotificationController::class, 'read'])->middleware('throttle:30,1');
+
+        Route::get('exports/students', [ExportController::class, 'students'])
+            ->middleware(['permission:students.export', 'throttle:20,1']);
+        Route::get('exports/personnel', [ExportController::class, 'personnel'])
+            ->middleware(['permission:personnel.export', 'throttle:20,1']);
     });
-        Route::prefix('pmbm/public')->group(function (): void {
+
+    Route::middleware('throttle:60,1')->group(function (): void {
+        Route::get('/website', [WebsitePublicController::class, 'home']);
+        Route::get('/website/news', [WebsitePublicController::class, 'news']);
+        Route::get('/website/news/{slug}', [WebsitePublicController::class, 'show']);
+    });
+
+    Route::prefix('pmbm/public')->group(function (): void {
             Route::get('/information', [PmbmPublicRegistrationController::class, 'information']);
             Route::get('/requirements', [PmbmPublicRegistrationController::class, 'requirements']);
             Route::get('/fees', [PmbmPublicRegistrationController::class, 'fees']);

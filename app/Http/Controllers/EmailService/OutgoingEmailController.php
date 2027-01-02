@@ -8,12 +8,12 @@ use App\Enums\OutgoingEmailStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EmailService\StoreOutgoingEmailRequest;
 use App\Models\OutgoingEmail;
+use App\Services\EmailService\EmailAttachmentService;
 use App\Services\EmailService\OutgoingEmailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class OutgoingEmailController extends Controller
 {
@@ -83,14 +83,8 @@ class OutgoingEmailController extends Controller
         return redirect()->route('email-service.show', $email)->with('status', $message);
     }
 
-    public function attachment(OutgoingEmail $outgoingEmail, int $attachment): StreamedResponse
+    public function attachment(OutgoingEmail $outgoingEmail, int $attachment): Response
     {
-        $file = ($outgoingEmail->attachments ?? [])[$attachment] ?? null;
-        abort_unless(is_array($file) && Storage::disk('local')->exists($file['path'] ?? ''), 404);
-
-        return Storage::disk('local')->download($file['path'], $file['original_name'], [
-            'Content-Type' => $file['mime_type'],
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return app(EmailAttachmentService::class)->download($outgoingEmail, $attachment);
     }
 }

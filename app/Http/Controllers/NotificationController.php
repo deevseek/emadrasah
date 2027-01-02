@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Controller;
+use App\Services\Notification\NotificationService;
 use Illuminate\Http\{JsonResponse, RedirectResponse, Request};
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\View\View;
@@ -38,8 +40,7 @@ class NotificationController extends Controller
 
     public function read(Request $request, DatabaseNotification $notification): RedirectResponse|JsonResponse
     {
-        abort_unless($notification->notifiable_type === $request->user()::class && (int) $notification->notifiable_id === $request->user()->id, 404);
-        $notification->markAsRead();
+        app(NotificationService::class)->markRead($request->user(), $notification);
 
         if ($request->expectsJson()) {
             return response()->json(['unread_count' => $request->user()->unreadNotifications()->count()]);
@@ -50,7 +51,7 @@ class NotificationController extends Controller
 
     public function readAll(Request $request): RedirectResponse|JsonResponse
     {
-        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+        app(NotificationService::class)->markAllRead($request->user());
 
         return $request->expectsJson()
             ? response()->json(['unread_count' => 0])

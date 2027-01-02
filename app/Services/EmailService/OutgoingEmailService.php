@@ -17,8 +17,25 @@ use Throwable;
 
 class OutgoingEmailService
 {
-    public function create(User $actor, array $data, array $files): OutgoingEmail
+    public function create(User $actor, array $data, array $files = [], ?string $idempotencyKey = null, ?string $idempotencyHash = null): OutgoingEmail
     {
+        if ($idempotencyKey !== null) {
+            $existing = OutgoingEmail::query()
+                ->where('user_id', $actor->id)
+                ->where('idempotency_key', $idempotencyKey)
+                ->first();
+
+            if ($existing) {
+                if ((string) $existing->idempotency_hash !== (string) $idempotencyHash) {
+                    throw ValidationException::withMessages([
+                        'idempotency_key' => 'Kunci idempotency sudah dipakai untuk data email lain.',
+                    ]);
+                }
+
+                return $existing;
+            }
+        }
+
         $stored = [];
         try {
             foreach ($files as $file) {
@@ -47,6 +64,8 @@ class OutgoingEmailService
                 'body' => trim($data['body']),
                 'attachments' => $stored ?: null,
                 'status' => $data['action'] === 'send' ? OutgoingEmailStatus::Queued : OutgoingEmailStatus::Draft,
+                'idempotency_key' => $idempotencyKey,
+                'idempotency_hash' => $idempotencyHash,
             ]));
         } catch (Throwable $exception) {
             foreach ($stored as $file) {
@@ -61,6 +80,36 @@ class OutgoingEmailService
         }
 
         return $email->refresh();
+    }
+
+    public function createWithIdempotency(User $actor, array $data, array $files = [], ?string $idempotencyKey = null): array
+    {
+        $hash = $this->payloadHash($data, $files);
+        $email = $this->create($actor, $data, $files, $idempotencyKey, $hash);
+
+        return [$email, ! $email->wasRecentlyCreated];
+    }
+
+    public function payloadHash(array $data, array $files): string
+    {
+        $files = collect($files)->map(fn (UploadedFile $file): array => [
+            'name' => $file->getClientOriginalName(),
+            'size' => $file->getSize(),
+            'mime' => $file->getMimeType(),
+            'ext' => strtolower($file->getClientOriginalExtension()),
+        ])->values()->all();
+
+        $normalized = [
+            'action' => $data['action'] ?? 'draft',
+            'to' => array_values((array) ($data['to_addresses'] ?? [])),
+            'cc' => array_values((array) ($data['cc_addresses'] ?? [])),
+            'bcc' => array_values((array) ($data['bcc_addresses'] ?? [])),
+            'subject' => (string) ($data['subject'] ?? ''),
+            'body' => (string) ($data['body'] ?? ''),
+            'attachments' => $files,
+        ];
+
+        return sha1(json_encode($normalized, JSON_THROW_ON_ERROR));
     }
 
     public function resend(User $actor, OutgoingEmail $email): OutgoingEmail

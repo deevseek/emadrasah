@@ -59,7 +59,7 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | RFID dan face recognition mobile | RFID/face web | `RfidAttendanceController`, `FaceRecognitionService`, device controllers | `academic-attendance.manage`, `face.*` | Belum dibuat; endpoint device existing tidak diubah | ⏳ |
 | Audit log dan pengaturan aplikasi/perangkat | Setting web | `activity_log`, `ApplicationSettingService`, device settings | `audit.view`, `settings.manage` | Belum dibuat | ⏳ |
 
-## 5. Endpoint baru fondasi, akademik lanjutan, portal orang tua, HRD, keuangan, dan SPMB
+## 5. Endpoint baru fondasi, akademik lanjutan, portal orang tua, HRD, keuangan, SPMB, website, email, notifikasi, dan ekspor
 
 | Method | Path | Permission | Catatan |
 | --- | --- | --- | --- |
@@ -194,6 +194,40 @@ Catatan SPMB: `PmbmRegistrationService`/`PmbmWorkflowService`/`PmbmPaymentServic
 
 Catatan keuangan: `POST /api/bri/snap-bi/briva/payment` dan `/api/briva/snap-bi/qris/payment` tetap di rute callback existing tanpa perubahan kontrak; test callback memakai fixture/mock lokal dan `withoutMiddleware` verifikasi tanda tangan, sehingga masih perlu uji di layanan BRI nyata. Generate SPP, pembayaran, rekonsiliasi, dan status tagihan memakai service/action existing; controller tidak menulis ulang rumus keuangan. `Money::compare` menggantikan pemanggilan `bccomp` agar aman tanpa ekstensi bcmath di lingkungan runtime. Export CSV hanya data laporan keuangan, bukan export lintas modul.
 
+### Website publik & admin konten (40 route)
+
+| Area | Endpoint | Permission | Catatan |
+| --- | --- | --- | --- |
+| Publik (3 route) | `GET /website`, `/website/news`, `/website/news/{slug}` | Publik, rate limit 60/menit | Halaman beranda menggabungkan profil sekolah, statistik, highlights, program, fasilitas, prestasi, ujian/tanggapan, berita terbit, pengaturan, dan status PMBM. Hanya data published/active; tidak memuat draf/konten non-publik. `/website/news` memakai `q`/`category`/sort `latest`/`oldest`, pagination 50, menyembunyikan draf; `/website/news/{slug}` hanya published, menambah `views`, dan mengekspos field publik + author name. |
+| Admin konten (35 route: 5 tipe × 7) | `GET/POST /website/admin/content/{type}`, `GET/PUT/DELETE /website/admin/content/{type}/{id}`, `POST .../{id}/publish`, `POST .../{id}/archive` | `website.content.manage` | Tipe: `program`, `facility`, `achievement`, `news`, `testimonial`. Index/search/sort/pagination; detail; create/update (`SaveContentRequest`); hapus; terbitkan/arsipkan sesuai workflow web. Upload gambar konten memvalidasi mime/ukuran/keberadaan dan disimpan sebagai aset publik website; tidak ada lampiran privat di endpoint konten. |
+| Pengaturan (2 route) | `GET/PUT /website/admin/settings` | `website.settings.view`/`.update` | Kelompok/nilai `LandingPageSetting` (hero, kontak, sosial, PMBM, dll.); update memakai `UpdateSettingsRequest` dan rate limit 10/menit. Tidak mengembalikan kredensial apa pun. |
+
+Catatan website: tidak ada tipe konten galeri/agenda/halaman statis terpisah di sistem ini; publik memakai beranda (semua seksi aktif) dan `/website/news`, sehingga endpoint tambahan untuk tipe tersebut tidak dibuat (sesuai aturan "jangan buat endpoint untuk fitur yang tidak ada"). Upload gambar website memakai disk publik; lampiran email tetap privat dan download tanpa path server. Public memakai hanya data `published`/`active`; detail/listing tidak membocorkan draf, `deleted_at`, atau field admin.
+
+### Email (6 route)
+
+| Area | Endpoint | Permission | Catatan |
+| --- | --- | --- | --- |
+| Riwayat & detail | `GET /email/outgoing`, `GET /email/outgoing/{outgoingEmail}`, `GET /email/outgoing/{outgoingEmail}/attachments/{attachment}/download` | `email-service.view` | List/detail memakai status/penerima/subject/attachments; attachment privat (`local`/private disk), download tanpa path server; isolasi pemilik 404. |
+| Kirim & ulang | `POST /email/outgoing`, `POST /email/outgoing/{outgoingEmail}/send`, `POST /email/outgoing/{outgoingEmail}/resend` | `email-service.send` | Draft/send massal; `idempotency_key`/hash payload; duplikat penerima dalam satu batch 422; kirim ulang hanya untuk `failed`; rate limit 10/menit. Memakai `EmailService`/job existing, `Mail::fake` saat test; tidak ada SMTP credential/kredensial dalam response. |
+
+Catatan email: modul email web tidak memiliki template CRUD/list, sehingga endpoint daftar template tidak dibuat (jangan mengarang fitur yang tidak ada); email memakai `subject`/body/attachment. Status `draft`/`queued`/`sent`/`failed`, riwayat, dan download attachment memakai service existing. Test memakai `Mail::fake`/assert tanpa kirim sungguhan; massal tidak mengirim ulang ke penerima yang sama. Upload attachment valid mime/ukuran dan kepemilikan.
+
+### Notifikasi (4 route)
+
+| Area | Endpoint | Permission | Catatan |
+| --- | --- | --- | --- |
+| Daftar & terbaru | `GET /notifications`, `GET /notifications/latest` | Autentikasi (notifikasi milik user) | Pagination/filter `unread`, `per_page` maks 100; `latest` maks 10; `unread_count`; tidak memuat data notifikasi user lain. |
+| Tandai terbaca | `PATCH /notifications/{notification}`, `PATCH /notifications/read-all` | Autentikasi (notifikasi milik user) | Satu/notifikasi read idempotent; read-all hanya unread; 404 untuk notifikasi user lain; rate limit 30/menit. |
+
+Catatan notifikasi: `NotificationService` dipakai mobile dan web controller `read`/`readAll`; pemicu tetap workflow existing (`ActivityObserver`/notification listener), tidak ada logika notifikasi baru di controller. Test memakai pemicu `activity('students')` dan verifikasi notifikasi masuk mobile.
+
+### Ekspor siswa & personalia (2 route)
+
+| Area | Endpoint | Permission | Catatan |
+| --- | --- | --- | --- |
+| Export XLSX | `GET /exports/students`, `GET /exports/personnel` | `students.export`, `personnel.export` | Filter/search/akses seperti web (`StudentController::filtered`/`PersonnelController::filtered`), rate limit 20/menit; download XLSX via `StudentExportService`/`PersonnelExportService` existing. Data sensitif (NIK/NISN/alamat/telepon, NIP/bank/email) disamarkan bila user tidak punya `students.view-sensitive`/`personnel.view-sensitive`; tidak ada CSV/PDF untuk kedua data ini di web. |
+
 ## 6. Format respons dan error
 
 - Sukses: `{"message": "...", "data": ...}`; daftar: `data` berisi array dan `meta` berisi `pagination` (`current_page`, `per_page`, `total`, `last_page`, `from`, `to`).
@@ -216,4 +250,5 @@ Catatan keuangan: `POST /api/bri/snap-bi/briva/payment` dan `/api/briva/snap-bi/
 
 - Kredensial BRI production, perangkat RFID fisik, dan layanan face recognition production tidak teruji; test hanya memakai mock/database.
 - Test akademik lanjutan: 13 test / 190 assertion lulus (CRUD mapel/jadwal/jurnal, lampiran/download, nilai, konsultasi, promosi idempotent, laporan/export, isolasi guru/orang tua, 401/403, bentrok jadwal). Mobile suite: 71 test / 715 assertion OK (58 lama + 13 baru). Full suite: 469 test / 2559 assertion / 28 error / 27 failure / 2 deprecasi / 3 skipped / 2 risky. Nama test error/failure identik dengan baseline sebelum perubahan (57 nama, diff kosong), jadi tidak ada regresi baru; 28 error/27 failure adalah kegagalan pre-existing (termasuk 12 test PMBM lama route/QueryException dan test lain).
-- SPMB/PMBM mobile v1 punya 58 endpoint dan test; akademik lanjutan sekarang punya 30 endpoint cakupan (28 route baru + 2 endpoint nilai `/grades` yang dipakai ulang) dan 13 test, status ✅. Masih belum ada endpoint: website publik/admin, email/notifikasi, export lintas modul, RFID/face mobile, audit, dan pengaturan aplikasi. Callback BRI/QRIS/BRIVA diuji dengan fixture/mock lokal, bukan layanan BRI production.
+- SPMB/PMBM mobile v1 punya 58 endpoint dan test; akademik lanjutan sekarang punya 30 endpoint cakupan (28 route baru + 2 endpoint nilai `/grades` yang dipakai ulang) dan 13 test, status ✅. Website publik/admin, email, notifikasi, dan export siswa/personalia sudah ada (52 route: website 40, email 6, notifikasi 4, ekspor 2) dengan 28 test baru (website 8, email 10, notifikasi 4, ekspor 6). Masih belum ada: RFID/face mobile, audit, pengaturan aplikasi, daftar template email (tidak ada di web), export lintas modul, dan callback BRI/QRIS/BRIVA production (uji fixture/mock lokal).
+- Kelompok website/email/notifikasi/ekspor: 52 route dan 28 test baru (website 8/59 assertion, email 10/42, notifikasi 4/35, ekspor 6/17). Mobile suite: 99 test / 857 assertion OK. Full suite: 497 test / 2701 assertion / 28 error / 27 failure / 2 deprecasi / 3 skipped / 2 risky; 51 nama error/failure identik dengan baseline sebelum perubahan (diff kosong), jadi tidak ada regresi baru. Checkpoint akademik lanjutan b0a4a837: 469/2559/28E/27F; selisih +28 test/+142 assertion adalah test baru kelompok ini.

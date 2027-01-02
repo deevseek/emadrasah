@@ -7,13 +7,13 @@ namespace App\Http\Controllers\EmailService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EmailService\StoreIncomingEmailRequest;
 use App\Models\IncomingEmail;
+use App\Services\EmailService\EmailAttachmentService;
 use App\Services\EmailService\IncomingEmailService;
 use App\Support\EmailHtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class IncomingEmailController extends Controller
 {
@@ -56,14 +56,8 @@ class IncomingEmailController extends Controller
         return response()->json(['id' => $email->id], 202);
     }
 
-    public function attachment(IncomingEmail $incomingEmail, int $attachment): StreamedResponse
+    public function attachment(IncomingEmail $incomingEmail, int $attachment): Response
     {
-        $file = ($incomingEmail->attachments ?? [])[$attachment] ?? null;
-        abort_unless(is_array($file) && Storage::disk('local')->exists($file['path'] ?? ''), 404);
-
-        return Storage::disk('local')->download($file['path'], $file['original_name'], [
-            'Content-Type' => $file['mime_type'],
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return app(EmailAttachmentService::class)->download($incomingEmail, $attachment);
     }
 }
