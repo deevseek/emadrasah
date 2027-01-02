@@ -8,8 +8,14 @@ use App\Http\Controllers\Api\RfidDeviceCommandController;
 use App\Http\Controllers\EmailService\IncomingEmailController;
 use App\Http\Controllers\Api\Mobile\V1\AuthController;
 use App\Http\Controllers\Api\Mobile\V1\AttendanceController;
+use App\Http\Controllers\Api\Mobile\V1\AcademicReportController;
+use App\Http\Controllers\Api\Mobile\V1\AcademicSubjectController;
+use App\Http\Controllers\Api\Mobile\V1\ClassroomPromotionController;
 use App\Http\Controllers\Api\Mobile\V1\ClassroomController;
 use App\Http\Controllers\Api\Mobile\V1\DashboardController;
+use App\Http\Controllers\Api\Mobile\V1\LessonScheduleController;
+use App\Http\Controllers\Api\Mobile\V1\TeacherConsultationController;
+use App\Http\Controllers\Api\Mobile\V1\TeachingJournalController;
 use App\Http\Controllers\Api\Mobile\V1\Finance\FeeTypeController as MobileFeeTypeController;
 use App\Http\Controllers\Api\Mobile\V1\Finance\InvoiceController as MobileInvoiceController;
 use App\Http\Controllers\Api\Mobile\V1\Finance\PaymentController as MobilePaymentController;
@@ -89,6 +95,48 @@ Route::prefix('v1/mobile')->group(function (): void {
 
         Route::get('/grades', [GradeController::class, 'index'])->middleware('permission:academic-grades.view');
         Route::post('/grades', [GradeController::class, 'store'])->middleware('permission:academic-grades.manage');
+
+        Route::get('/academic-subjects', [AcademicSubjectController::class, 'index'])->middleware('permission:academic-subjects.view');
+        Route::get('/academic-subjects/{subject}', [AcademicSubjectController::class, 'show'])->middleware('permission:academic-subjects.view');
+        Route::post('/academic-subjects', [AcademicSubjectController::class, 'store'])->middleware(['permission:academic-subjects.manage', 'throttle:10,1']);
+        Route::put('/academic-subjects/{subject}', [AcademicSubjectController::class, 'update'])->middleware('permission:academic-subjects.manage');
+        Route::patch('/academic-subjects/{subject}/deactivate', [AcademicSubjectController::class, 'deactivate'])->middleware(['permission:academic-subjects.manage', 'throttle:10,1']);
+
+        Route::get('/schedules', [LessonScheduleController::class, 'index'])->middleware('permission:lesson-schedules.view');
+        Route::get('/schedules/today', [LessonScheduleController::class, 'today'])->middleware('permission:lesson-schedules.view');
+        Route::post('/schedules', [LessonScheduleController::class, 'store'])->middleware(['permission:lesson-schedules.manage', 'throttle:10,1']);
+        Route::patch('/schedules/{lessonSchedule}/deactivate', [LessonScheduleController::class, 'deactivate'])->middleware(['permission:lesson-schedules.manage', 'throttle:10,1']);
+
+        Route::get('/teaching-journals', [TeachingJournalController::class, 'index'])->middleware('permission:teaching-journals.view');
+        Route::get('/teaching-journals/{teaching_journal}', [TeachingJournalController::class, 'show'])->middleware('permission:teaching-journals.view');
+        Route::post('/teaching-journals', [TeachingJournalController::class, 'store'])->middleware(['permission:teaching-journals.manage', 'throttle:10,1']);
+        Route::put('/teaching-journals/{teaching_journal}', [TeachingJournalController::class, 'update'])->middleware(['permission:teaching-journals.manage', 'throttle:10,1']);
+        Route::post('/teaching-journals/{teaching_journal}/attachments', [TeachingJournalController::class, 'attach'])->middleware(['permission:teaching-journals.manage', 'throttle:20,1']);
+        Route::get('/teaching-journals/{teaching_journal}/attachments/{attachment}/download', [TeachingJournalController::class, 'downloadAttachment'])
+            ->middleware('permission:teaching-journals.view')
+            ->name('mobile.teaching-journals.attachments.download');
+        Route::delete('/teaching-journals/{teaching_journal}', [TeachingJournalController::class, 'destroy'])->middleware(['permission:teaching-journals.manage', 'throttle:10,1']);
+
+        Route::get('/academic/reports', [AcademicReportController::class, 'index'])->middleware('permission:academic-reports.view');
+        Route::get('/academic/reports/export', [AcademicReportController::class, 'exportCsv'])->middleware('permission:academic-reports.view');
+        Route::get('/academic/reports/export/attendance', [AcademicReportController::class, 'exportAttendanceXlsx'])->middleware('permission:academic-reports.view');
+        Route::get('/academic/reports/export/journals/{format}', [AcademicReportController::class, 'exportJournals'])
+            ->whereIn('format', ['pdf', 'docx'])
+            ->middleware('permission:academic-reports.view');
+
+        Route::get('/consultations', [TeacherConsultationController::class, 'index'])->middleware('permission:consultations.reply');
+        Route::get('/consultations/{consultation}', [TeacherConsultationController::class, 'show'])->middleware('permission:consultations.reply');
+        Route::post('/consultations/{consultation}/messages', [TeacherConsultationController::class, 'store'])
+            ->middleware(['permission:consultations.reply', 'throttle:30,1']);
+        Route::get('/consultations/{consultation}/messages', [TeacherConsultationController::class, 'messages'])
+            ->middleware('permission:consultations.reply');
+
+        Route::get('/promotions', [ClassroomPromotionController::class, 'index'])->middleware('permission:classrooms.promote');
+        Route::post('/promotions/preview', [ClassroomPromotionController::class, 'preview'])
+            ->middleware(['permission:classrooms.promote', 'throttle:10,1']);
+        Route::get('/promotions/{batch}', [ClassroomPromotionController::class, 'show'])->middleware('permission:classrooms.promote');
+        Route::post('/promotions/{batch}/process', [ClassroomPromotionController::class, 'process'])
+            ->middleware(['permission:classrooms.promote', 'throttle:10,1']);
 
         Route::prefix('finance')->group(function (): void {
             Route::get('/fee-types', [MobileFeeTypeController::class, 'index'])->middleware('permission:finance.fee-type.manage');

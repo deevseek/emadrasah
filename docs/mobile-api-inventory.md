@@ -52,14 +52,14 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | HRD/kepegawaian: personalia, absensi pegawai, perangkat, izin/cuti, payroll, kasbon, laporan | HRD web (`routes/hrd.php`, `PersonnelController`, `PersonnelLeaveController`, `PersonnelPayrollController`, `PersonnelCashAdvanceController`, `AttendanceDeviceController`, `AttendanceService`, `AttendanceDeviceService`, `LeaveService`, `CashAdvanceService`, `PayrollPaymentBatchService`, `HrdReportService`) | `Hrd\{Personnel,Attendance,Device,Leave,Payroll,CashAdvance,Report}Controller`, resource `Personnel*`/`AttendanceDeviceResource`/`CashAdvanceResource`/`PayrollBatchResource`, Form Request HRD, `AttendanceSecurityService` fallback session stateless | `personnel.view/view-sensitive`, `personnel-attendance.view/view-all/check/manage-devices`, `personnel-leave.view/view-all/request/approve`, `personnel-payroll.view/view-own/create/approve/disburse`, `personnel-cash-advance.view/view-own/request/approve/disburse/payment` | 36 endpoint di bawah | ✅ |
 | Keuangan: jenis tagihan, tagihan, generate SPP, pembayaran, BRIVA/QRIS/BRI, rekonsiliasi, laporan | Keuangan web (`routes/finance.php`, `FeeTypeController`, `StudentInvoiceController`, `SppGenerationController`, `StudentPaymentController`, `BriReconciliationController`, `FinanceReportController`) dan service `SppGenerationService`, `InvoiceService`, `PaymentService`, `BriReconciliationService`, `BriPaymentNotificationService`, `FinanceReportService` | `Api\Mobile\V1\Finance\{FeeType,Spp,Invoice,Payment,Reconciliation,Report}Controller`, resource `FeeType`/`Invoice`/`Payment`/`Reconciliation`, `FinanceReportService`, `Money::compare` | `finance.fee-type.manage`, `finance.invoice.view/create`, `finance.payment.view/create-manual`, `finance.bri.reconcile`, `finance.report.view` | 20 endpoint di bawah | ✅ |
 | SPMB/PMBM: periode, pendaftar, dokumen, wawancara/observasi, fitting, pembayaran, status, laporan, pengaturan | SPMB web/PMBM | `PmbmApplicant`, `PmbmPayment`, `PmbmDecision`, `PmbmRegistrationService`, `PmbmWorkflowService`, `PmbmPaymentService`, `PmbmStatusHistory` | `pmbm.*` | 58 endpoint mobile v1 di bawah; publik token terpisah, panitia auth/permission | ✅ |
-| Akademik lanjutan: mapel, jadwal, jurnal mengajar, laporan, konsultasi, kenaikan kelas | Akademik web | `AcademicSubject`, `SchoolSchedule`, `TeachingJournal`, `PromotionService` | `academic.*`, `schedules.*`, `promotion.*` | Belum dibuat | ⏳ |
+| Akademik lanjutan: mapel, jadwal, jurnal mengajar, laporan, konsultasi, kenaikan kelas, nilai lanjutan | Akademik web | `AcademicSubject`, `LessonSchedule`, `TeachingJournal`, `TeacherConsultation`, `ClassroomPromotionBatch`, `StudentGrade` | `academic-subjects.*`, `lesson-schedules.*`, `teaching-journals.*`, `academic-grades.*`, `consultations.reply`, `classrooms.promote`, `academic-reports.*` | 30 endpoint cakupan: 28 route baru + 2 endpoint nilai `/grades` yang dipakai ulang; lihat subsection di bawah | ✅ (28 baru + 2 existing) |
 | Website publik/admin, berita, program, fasilitas, prestasi, testimoni, statistik | Website web | `News`, `Program`, `Facility`, `Achievement`, `Testimonial`, `Statistic` | `website.*`, `news.*` | Belum dibuat (publik mungkin tanpa auth) | ⏳ |
 | Email dan notifikasi | Mail/notification web | Mailer, `notifications` table | `notifications.*` | Belum dibuat | ⏳ |
 | Laporan/export CSV/XLSX/PDF, upload/download, print | Laporan web | `ExportService`, `PdfService`, `Attachment` | `reports.export`, `students.export` | Belum dibuat | ⏳ |
 | RFID dan face recognition mobile | RFID/face web | `RfidAttendanceController`, `FaceRecognitionService`, device controllers | `academic-attendance.manage`, `face.*` | Belum dibuat; endpoint device existing tidak diubah | ⏳ |
 | Audit log dan pengaturan aplikasi/perangkat | Setting web | `activity_log`, `ApplicationSettingService`, device settings | `audit.view`, `settings.manage` | Belum dibuat | ⏳ |
 
-## 5. Endpoint baru fondasi, akademik, portal orang tua, HRD, dan keuangan (100 route)
+## 5. Endpoint baru fondasi, akademik lanjutan, portal orang tua, HRD, keuangan, dan SPMB
 
 | Method | Path | Permission | Catatan |
 | --- | --- | --- | --- |
@@ -95,6 +95,43 @@ Simbol: ✅ selesai dan teruji, ⏳ jalan tapi belum lengkap, ⛔ ditunda/blokir
 | POST | `/api/v1/mobile/attendance/scan` | `academic-attendance.manage` | Scan RFID, upsert, normalisasi UID |
 | GET | `/api/v1/mobile/grades` | `academic-grades.view` | Filter siswa/kelas/mata pelajaran/semester, pagination |
 | POST | `/api/v1/mobile/grades` | `academic-grades.manage` | Simpan banyak nilai per siswa/mata pelajaran (upsert) |
+
+### Akademik lanjutan (30 endpoint: 28 route baru + 2 nilai yang dipakai ulang)
+
+| Area | Endpoint | Permission | Catatan |
+| --- | --- | --- | --- |
+| Mata pelajaran | `GET /api/v1/mobile/academic-subjects` | `academic-subjects.view` | Daftar, filter `is_active`, pagination |
+| Mata pelajaran | `GET /api/v1/mobile/academic-subjects/{subject}` | `academic-subjects.view` | Detail |
+| Mata pelajaran | `POST /api/v1/mobile/academic-subjects` | `academic-subjects.manage` + throttle 10/1 | Tambah; kode unik; 422 bila duplikat |
+| Mata pelajaran | `PUT /api/v1/mobile/academic-subjects/{subject}` | `academic-subjects.manage` | Ubah kode/nama/urutan/status |
+| Mata pelajaran | `PATCH /api/v1/mobile/academic-subjects/{subject}/deactivate` | `academic-subjects.manage` + throttle 10/1 | Nonaktifkan |
+| Jadwal pelajaran | `GET /api/v1/mobile/schedules` | `lesson-schedules.view` | Filter `classroom_id`/`personnel_id`/`day_of_week`, pagination; guru hanya jadwal yang diampu |
+| Jadwal pelajaran | `GET /api/v1/mobile/schedules/today` | `lesson-schedules.view` | Current/next + timeline `Asia/Jakarta`; guru hanya jadwalnya |
+| Jadwal pelajaran | `POST /api/v1/mobile/schedules` | `lesson-schedules.manage` + throttle 10/1 | Tambah; bentrok 422 via `LessonScheduleService::ensureNoConflict` |
+| Jadwal pelajaran | `PATCH /api/v1/mobile/schedules/{lessonSchedule}/deactivate` | `lesson-schedules.manage` + throttle 10/1 | Nonaktifkan |
+| Jurnal mengajar | `GET /api/v1/mobile/teaching-journals` | `teaching-journals.view` | Filter/scope guru, pagination |
+| Jurnal mengajar | `GET /api/v1/mobile/teaching-journals/{teaching_journal}` | `teaching-journals.view` | Detail + absensi + lampiran |
+| Jurnal mengajar | `POST /api/v1/mobile/teaching-journals` | `teaching-journals.manage` + throttle 10/1 | Buat; absensi minimal sesuai jadwal; 403 bila tidak mengampu |
+| Jurnal mengajar | `PUT /api/v1/mobile/teaching-journals/{teaching_journal}` | `teaching-journals.manage` + throttle 10/1 | Ubah; validasi absensi/scope |
+| Jurnal mengajar | `POST /api/v1/mobile/teaching-journals/{teaching_journal}/attachments` | `teaching-journals.manage` + throttle 20/1 | Upload lampiran privat; mime/ukuran; `GoogleDriveFileUrl` untuk URL |
+| Jurnal mengajar | `GET /api/v1/mobile/teaching-journals/{teaching_journal}/attachments/{attachment}/download` | `teaching-journals.view` | Download privat; tidak mengekspos path server; izin/scope |
+| Jurnal mengajar | `DELETE /api/v1/mobile/teaching-journals/{teaching_journal}` | `teaching-journals.manage` + throttle 10/1 | Hapus jurnal |
+| Nilai lanjutan | `GET /api/v1/mobile/grades` | `academic-grades.view` | Filter siswa/kelas/mapel/semester, pagination (endpoint yang dipakai ulang) |
+| Nilai lanjutan | `POST /api/v1/mobile/grades` | `academic-grades.manage` | Upsert banyak nilai idempoten (endpoint yang dipakai ulang) |
+| Konsultasi | `GET /api/v1/mobile/consultations` | `consultations.reply` | Daftar percakapan + unread, scope guru/wali |
+| Konsultasi | `GET /api/v1/mobile/consultations/{consultation}` | `consultations.reply` | Detail + pesan; tandai baca |
+| Konsultasi | `POST /api/v1/mobile/consultations/{consultation}/messages` | `consultations.reply` + throttle 30/1 | Balas; dedupe 2 menit; 200 `duplicated: true` |
+| Konsultasi | `GET /api/v1/mobile/consultations/{consultation}/messages` | `consultations.reply` | `?after=<id>`, maks 100 pesan |
+| Kenaikan kelas | `GET /api/v1/mobile/promotions` | `classrooms.promote` | Riwayat batch |
+| Kenaikan kelas | `POST /api/v1/mobile/promotions/preview` | `classrooms.promote` + throttle 10/1 | Preview ready/excluded; tidak memindahkan siswa |
+| Kenaikan kelas | `GET /api/v1/mobile/promotions/{batch}` | `classrooms.promote` | Detail batch + baris/aksi |
+| Kenaikan kelas | `POST /api/v1/mobile/promotions/{batch}/process` | `classrooms.promote` + throttle 10/1 | Proses; `confirmation` wajib; replay `replayed: true`; transaksi/lock |
+| Laporan akademik | `GET /api/v1/mobile/academic/reports` | `academic-reports.view` | Ringkasan absensi/nilai/jurnal per kelas/periode; filter kelas/tanggal |
+| Laporan akademik | `GET /api/v1/mobile/academic/reports/export` | `academic-reports.view` | CSV |
+| Laporan akademik | `GET /api/v1/mobile/academic/reports/export/attendance` | `academic-reports.view` | XLSX absensi per bulan; filter kelas/bulan |
+| Laporan akademik | `GET /api/v1/mobile/academic/reports/export/journals/{format}` | `academic-reports.view` | PDF/DOCX; DOCX 422 karena pola web tidak mendukung |
+
+Catatan akademik lanjutan: `AcademicSubjectService`, `LessonScheduleService`, `TeachingJournalService`/`TeachingJournalAccessService`, `AcademicEntryService`, `ConsultationService`, `ClassroomPromotionService`, dan `StudentAttendanceXlsxService` menjadi satu-satunya penentu aturan; controller API tidak menulis ulang rumus nilai/jadwal/jurnal/kenaikan kelas. Promosi memakai transaksi/lock dan replay yang aman; laporan memakai aggregate `student_grades` untuk rata-rata keseluruhan dan memeriksa akses rombel saat filter kelas eksplisit. Export jurnal PDF memakai view `academic.teaching-journals.report`; DOCX tidak didukung pola web (422). Upload disimpan privat dan download tanpa path server.
 
 ### Portal orang tua (12 route)
 
@@ -178,5 +215,5 @@ Catatan keuangan: `POST /api/bri/snap-bi/briva/payment` dan `/api/briva/snap-bi/
 ## 8. Blocker dan batas uji
 
 - Kredensial BRI production, perangkat RFID fisik, dan layanan face recognition production tidak teruji; test hanya memakai mock/database.
-- Test mobile: 58 test / 525 assertion lulus (8 auth + 9 akademik + 10 portal orang tua + 11 HRD + 9 keuangan + 11 SPMB mobile). Kelompok SPMB: `PmbmMobileTest` 11/11, `PmbmWorkflowTest` 10/10, `PmbmRegistrationTest` 7/7; seluruh 28 test itu juga lulus pada MySQL test 127.0.0.1:3308 setelah `migrate:fresh`. Full suite final: 445 test, 2254 assertion, 28 error, 29 failure, 3 skipped, 2 risky; 56 kegagalan/error, 5 lebih sedikit dari checkpoint 61 (Finance/HRD mobile 3 dan PmbmWorkflow 2 berhasil diperbaiki). Tidak ada regresi baru; 12 test PMBM lama masih gagal route/QueryException di luar jalur SPMB mobile dan dilaporkan sebagai blocker lama.
-- SPMB/PMBM mobile v1 sudah punya 58 endpoint dan test; akademik lanjutan, website, email/notifikasi, export lintas modul, RFID/face mobile, audit, dan pengaturan aplikasi lainnya belum punya endpoint. Callback BRI/QRIS/BRIVA diuji dengan fixture/mock lokal, bukan layanan BRI production.
+- Test akademik lanjutan: 13 test / 190 assertion lulus (CRUD mapel/jadwal/jurnal, lampiran/download, nilai, konsultasi, promosi idempotent, laporan/export, isolasi guru/orang tua, 401/403, bentrok jadwal). Mobile suite: 71 test / 715 assertion OK (58 lama + 13 baru). Full suite: 469 test / 2559 assertion / 28 error / 27 failure / 2 deprecasi / 3 skipped / 2 risky. Nama test error/failure identik dengan baseline sebelum perubahan (57 nama, diff kosong), jadi tidak ada regresi baru; 28 error/27 failure adalah kegagalan pre-existing (termasuk 12 test PMBM lama route/QueryException dan test lain).
+- SPMB/PMBM mobile v1 punya 58 endpoint dan test; akademik lanjutan sekarang punya 30 endpoint cakupan (28 route baru + 2 endpoint nilai `/grades` yang dipakai ulang) dan 13 test, status ✅. Masih belum ada endpoint: website publik/admin, email/notifikasi, export lintas modul, RFID/face mobile, audit, dan pengaturan aplikasi. Callback BRI/QRIS/BRIVA diuji dengan fixture/mock lokal, bukan layanan BRI production.
